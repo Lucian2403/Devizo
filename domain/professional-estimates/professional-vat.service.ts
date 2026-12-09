@@ -17,7 +17,7 @@ import type {
 export const VAT_2026_LEGAL = {
   version: "MD-VAT-2026-CF96-CP-L0101",
   code: "Codul fiscal nr. 1163/1997, art. 96 lit. a); CP L.01.01-2012, pct. 6.13–6.15",
-  taxCodeUrl: "https://www.legis.md/cautare/getResults?doc_id=79111&lang=ro",
+  taxCodeUrl: "https://www.legis.md/cautare/downloadpdf/149766",
   normsUrl: "https://ednc.gov.md/cp-l-01-01-2012/",
   fiscalPracticeUrl: "https://sfs.md/ro/intrebare-baza-de-date-generalizare/11",
 } as const;
