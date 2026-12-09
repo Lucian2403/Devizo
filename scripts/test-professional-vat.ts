@@ -113,7 +113,7 @@ async function main() {
       ...taxable, taxableBases: { ...allocations, constructionWorks: base },
     }), VatCalculationError, base);
   }
-  assert.equal(repo.record, null);
+  assert.equal(await repo.getDecision(ORG, ESTIMATE), null);
   await service.saveDecision(ORG, ESTIMATE, context, taxable);
   assert.equal(repo.record?.legalVersion, VAT_2026_LEGAL.version);
   assert.equal((await service.getView(ORG, ESTIMATE, context)).calculation?.estimatedVatMdl,
