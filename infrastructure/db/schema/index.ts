@@ -18,3 +18,4 @@ export * from "./professionalWinterDecisions";
 export * from "./professionalGeneralReserve";
 
 export * from "./professionalSdnc";
+export * from "./professionalVat";
