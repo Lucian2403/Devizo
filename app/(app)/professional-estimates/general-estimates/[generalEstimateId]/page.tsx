@@ -18,6 +18,7 @@ import {
   getProfessionalWinterConditionsService,
   getProfessionalGeneralReserveService,
   getProfessionalSdncService,
+  getProfessionalVatService,
 } from "@/server/container";
 import {
   addProfessionalGeneralEstimateEntry,
@@ -42,6 +43,9 @@ import { GeneralReserveForm } from "../general-reserve-form";
 import { saveSdncDecision } from "../sdnc-actions";
 import { SdncForm } from "../sdnc-form";
 import { SDNC_2026_LEGAL } from "@/domain/professional-estimates/professional-sdnc.service";
+import { VAT_2026_LEGAL } from "@/domain/professional-estimates/professional-vat.service";
+import { saveVatDecision } from "../vat-actions";
+import { VatForm } from "../vat-form";
 
 const columns = [
   ["constructionWorks", "Lucrări de construcții"],
@@ -96,6 +100,12 @@ export default async function ProfessionalGeneralEstimateDetailPage({
   const sdnc = await getProfessionalSdncService().getView(
     org.id, estimate.id, estimate.valuationDate, generalReserve.ready,
   );
+  const vat = await getProfessionalVatService().getView(org.id, estimate.id, {
+    valuationDate: estimate.valuationDate,
+    currency: estimate.currency,
+    withReserve: generalReserve.ready && generalReserve.result
+      ? generalReserve.result.withReserve : null,
+  });
   const selectedWinterRule = winterConditions.decision?.ruleDefinitionId
     ? winterConditions.installedRules.find(
         (rule) => rule.id === winterConditions.decision?.ruleDefinitionId,
@@ -123,6 +133,7 @@ export default async function ProfessionalGeneralEstimateDetailPage({
   const saveWinterAction = saveWinterDecision.bind(null, generalEstimateId);
   const saveReserveAction = saveGeneralReserveDecision.bind(null, generalEstimateId);
   const saveSdncAction = saveSdncDecision.bind(null, generalEstimateId);
+  const saveVatAction = saveVatDecision.bind(null, generalEstimateId);
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
@@ -148,7 +159,8 @@ export default async function ProfessionalGeneralEstimateDetailPage({
             Valorile nu sunt încă înghețate într-o versiune finală.
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Rezerva, alte ajustări normative aplicabile și TVA nu sunt încă calculate.
+            TVA este tratat într-un modul preliminar separat; nu există încă
+            o versiune finală aprobată a Devizului General.
           </p>
         </CardContent>
       </Card>
@@ -675,9 +687,67 @@ export default async function ProfessionalGeneralEstimateDetailPage({
               <p className="text-xs text-muted-foreground">
                 Suma este distinctă de subtotalul cu rezervă: nu este
                 însumată automat în Devizul General și nu reprezintă
-                declarația fiscală DNTC25.
+                declarația fiscală DNTC26.
               </p>
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>TVA — verificare preliminară pentru Devizul General (2026)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Codul fiscal, art. 96 și 103–104; CP L.01.01-2012, pct. 6.13–6.15.
+            Cota-standard de 20% nu se aplică automat totalului investiției.
+            Sunt necesare decizii și dovezi pentru fiecare bază impozabilă.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {VAT_2026_LEGAL.code}.{" "}
+            <a href={VAT_2026_LEGAL.taxCodeUrl} target="_blank"
+              rel="noopener noreferrer" className="underline">Codul fiscal</a>{" · "}
+            <a href={VAT_2026_LEGAL.normsUrl} target="_blank"
+              rel="noopener noreferrer" className="underline">E-DNC</a>{" · "}
+            <a href={VAT_2026_LEGAL.fiscalPracticeUrl} target="_blank"
+              rel="noopener noreferrer" className="underline">SFS</a>
+          </p>
+          <VatForm
+            key={[vat.savedDecision?.id ?? "new",
+              vat.savedDecision?.updatedAt.toISOString() ?? ""].join(":")}
+            action={saveVatAction}
+            view={vat}
+            valuationDate={estimate.valuationDate}
+            currency={estimate.currency}
+            available={generalReserve.ready}
+          />
+          {vat.error && <p className="text-sm text-amber-800">{vat.error}</p>}
+          {vat.ready && vat.calculation && (
+            <div className="space-y-3 rounded-lg border p-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Detail label="Baza TVA justificată (MDL)">
+                  {formatProfessionalResourceMoney(
+                    vat.calculation.totalTaxableBaseMdl, "MDL",
+                  )}
+                </Detail>
+                <Detail label="Cota-standard">20%</Detail>
+                <Detail label="TVA estimată (MDL)">
+                  {formatProfessionalResourceMoney(vat.calculation.estimatedVatMdl, "MDL")}
+                </Detail>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Calculul este preliminar și nu modifică capitolele 1–12,
+                rezerva, SDNC sau totalul investiției. Baza TVA trebuie
+                reconfirmată la orice modificare a devizului.
+              </p>
+            </div>
+          )}
+          {vat.ready && !vat.calculation && (
+            <p className="rounded-lg border p-4 text-sm">
+              Tratament fiscal documentat, fără calcul de TVA colectată în
+              acest modul. Aceasta nu certifică lipsa TVA nedeductibile din costuri.
+            </p>
           )}
         </CardContent>
       </Card>
