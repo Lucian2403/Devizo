@@ -211,6 +211,13 @@
       "when": 1794390000000,
       "tag": "0029_professional_sdnc_2026",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796820000000,
+      "tag": "0030_professional_vat_2026",
+      "breakpoints": true
     }
   ]
 }
