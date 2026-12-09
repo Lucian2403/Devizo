@@ -115,7 +115,9 @@ async function main() {
   }
   assert.equal(await repo.getDecision(ORG, ESTIMATE), null);
   await service.saveDecision(ORG, ESTIMATE, context, taxable);
-  assert.equal(repo.record?.legalVersion, VAT_2026_LEGAL.version);
+  const saved = await repo.getDecision(ORG, ESTIMATE);
+  assert.ok(saved);
+  assert.equal(saved.legalVersion, VAT_2026_LEGAL.version);
   assert.equal((await service.getView(ORG, ESTIMATE, context)).calculation?.estimatedVatMdl,
     "240.00");
   const changed = {
@@ -132,9 +134,9 @@ async function main() {
     ...context, valuationDate: "2027-01-01",
   })).ready, false);
   assert.equal((await service.getView("other", ESTIMATE, context)).ready, false);
-  repo.record!.legalVersion = "outdated";
+  saved.legalVersion = "outdated";
   assert.equal((await service.getView(ORG, ESTIMATE, context)).ready, false);
-  repo.record!.legalVersion = VAT_2026_LEGAL.version;
+  saved.legalVersion = VAT_2026_LEGAL.version;
 
   const exempt: VatDecisionInput = {
     ...taxable,
@@ -147,7 +149,7 @@ async function main() {
     ...exempt, legalReference: " ",
   }), ProfessionalVatError);
   await service.saveDecision(ORG, ESTIMATE, context, exempt);
-  assert.equal(repo.record?.taxableBases, null);
+  assert.equal((await repo.getDecision(ORG, ESTIMATE))?.taxableBases, null);
   assert.equal((await service.getView(ORG, ESTIMATE, context)).ready, true);
   assert.equal((await service.getView(ORG, ESTIMATE, context)).calculation, null);
   await service.saveDecision(ORG, ESTIMATE, context, {
