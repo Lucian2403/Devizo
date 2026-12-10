@@ -54,6 +54,8 @@ import { ProfessionalGeneralReserveService } from "@/domain/professional-estimat
 import { DrizzleProfessionalGeneralReserveRepository } from "@/infrastructure/db/repositories/professionalGeneralReserve.repository";
 import { ProfessionalSdncService } from "@/domain/professional-estimates/professional-sdnc.service";
 import { DrizzleProfessionalSdncRepository } from "@/infrastructure/db/repositories/professionalSdnc.repository";
+import { ProfessionalVatService } from "@/domain/professional-estimates/professional-vat.service";
+import { DrizzleProfessionalVatRepository } from "@/infrastructure/db/repositories/professionalVat.repository";
 import { ProfessionalEstimateNotFoundError } from "@/domain/professional-estimates/professional-estimate-workspace.service";
 import { getProfessionalEstimateCalculation } from "@/server/professionalEstimateCalculation";
 
@@ -266,4 +268,8 @@ export async function syncCatalogEmbeddings(
 
 export function getProfessionalSdncService(): ProfessionalSdncService {
   return new ProfessionalSdncService(new DrizzleProfessionalSdncRepository());
+}
+
+export function getProfessionalVatService(): ProfessionalVatService {
+  return new ProfessionalVatService(new DrizzleProfessionalVatRepository());
 }

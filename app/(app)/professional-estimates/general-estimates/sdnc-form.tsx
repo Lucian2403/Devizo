@@ -118,7 +118,7 @@ export function SdncForm({
       </div>
       <p className="text-xs text-muted-foreground">
         Calcul fiscal anual orientativ, distinct de Devizul General.
-        Nu este o declarație DNTC25, nu modifică niciun capitol și nu
+        Nu este o declarație DNTC26, nu modifică niciun capitol și nu
         majorează automat totalul cu rezervă.
       </p>
       {state && ("error" in state

@@ -92,6 +92,7 @@ async function main() {
       "test-professional-winter-decisions-database.sql",
       "test-professional-general-reserve-database.sql",
       "test-professional-sdnc-database.sql",
+      "test-professional-vat-database.sql",
     ];
     for (const file of fixtureFiles) {
       const path = join("scripts", file);

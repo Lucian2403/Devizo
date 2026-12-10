@@ -1,0 +1,34 @@
+# M8.5D3 — TVA în Devizul General, etapă preliminară PR #36A
+
+## Domeniu
+
+- Republica Moldova, evaluări din 2026, monedă MDL. Valabilitatea fiscală pentru alte date trebuie configurată separat.
+- Cota-standard de 20%: Codul fiscal nr. 1163/1997, art. 96 lit. a).
+- Regimurile scutite: Codul fiscal, art. 103 și 104. Acestea sunt decizii documentate, **nu** presupuneri în funcție de tipul clădirii.
+- Normativ de deviz: CP L.01.01-2012, pct. 4.3.2.7–4.3.2.9 și 6.13–6.15 (E-DNC).
+- Surse: https://ednc.gov.md/cp-l-01-01-2012/ ; https://www.legis.md/cautare/downloadpdf/149766 ; https://sfs.md/ro/intrebare-baza-de-date-generalizare/11 .
+
+## Limite explicite
+
+1. **Nu** se aplică 20% automat totalului general ori SDNC; SDNC 2026 este o contribuție anuală distinctă, cu bază fiscală proprie.
+2. Cota-standard este calculabilă numai după selectarea explicită a statutului de plătitor TVA, confirmarea prețurilor fără TVA și justificarea fiecărei alocări impozabile pe cele patru coloane.
+3. Pentru fiecare coloană, suma impozabilă trebuie să fie nenegativă și să nu depășească totalul curent al coloanei din capitolele 1–12 plus rezervă. Nu există includere automată a coloanelor.
+4. Prețurile cu TVA inclus ori amestecate blochează calculul automat de 20%, prevenind dublarea.
+5. Scutirea cu/fără drept de deducere și neînregistrarea nu adaugă TVA colectată în acest modul. **Nu** rezultă că TVA nedeductibilă din prețurile de achiziție ar fi zero.
+6. Cotele reduse, tratamentele speciale și orice caz fiscal neclar rămân în verificare; nu se inventează cote sau scutiri.
+7. Decizia este versionată și legată de sumele curente prin sourceSignature. Schimbarea valorii unei coloane, a rezervei, a monedei ori datei devizului o invalidează până la reconfirmare.
+8. Se păstrează precizia decimal.js; TVA este rotunjită la bani doar după însumarea bazei. Nu se introduce automat în **Total Deviz General**.
+9. Nicio stare din PR #36A nu confirmă că Forma nr. 9 este completă sau că devizul poate fi aprobat.
+
+## Testare manuală
+
+- Aplicați migrarea 0030 și politica 0014 **numai în baza de dezvoltare**.
+- Deschideți un Deviz General 2026 MDL complet, cu rezervă calculată. În secțiunea „TVA”, selectați cotă-standard, înregistrat TVA și „Fără TVA — confirmat”.
+- Introduceți câte o alocare impozabilă validă (nu mai mare decât disponibilul coloanei). La baza totală de 1.000 MDL, TVA preliminară afișată trebuie să fie 200 MDL.
+- Încercați bază negativă, mai mare decât coloana, prețuri cu TVA inclus și statut neconfirmat: salvarea trebuie refuzată.
+- Salvați o decizie scutită cu temei legal și confirmare fiscală: baza numerică anterioară trebuie eliminată; nu se afișează o sumă TVA dedusă automat.
+- Modificați un deviz pe obiect sau categoria rezervei și reîncărcați: calculul vechi devine nevalid până la reconfirmare.
+
+## Pentru PR #36B
+
+Trebuie stabilită baza fiscală completă și repartizarea cheltuielilor, inclusiv eventuale TVA nedeductibile și tratamentul SDNC în Formularul nr. 9, pe baza unui punct de vedere fiscal documentat. Nu există acum un total final sau un Formular nr. 9 aprobat.
