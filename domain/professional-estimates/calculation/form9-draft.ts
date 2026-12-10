@@ -27,6 +27,7 @@ export const FORM9_COLUMNS = [
 ] as const;
 export type Form9Column = (typeof FORM9_COLUMNS)[number];
 export type Form9Amounts = ProfessionalGeneralEstimateChapterTotals;
+const FORM9_TOTAL_KEYS = [...FORM9_COLUMNS, "total"] as const;
 
 export type Form9Row = {
   id: string;
@@ -79,7 +80,7 @@ function checkedAmounts(amounts: Form9Amounts, name: string): Form9Amounts {
 }
 
 function sameAmounts(a: Form9Amounts, b: Form9Amounts): boolean {
-  return [...FORM9_COLUMNS, "total"].every((key) =>
+  return FORM9_TOTAL_KEYS.every((key) =>
     new Decimal(a[key]).eq(new Decimal(b[key])));
 }
 
@@ -95,9 +96,9 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
   if (!input.valuationDate.startsWith("2026-")) {
     blockers.push("Regulile fiscale din această versiune sunt verificate numai pentru 2026.");
   }
-  if (input.currency !== "MDL" ||
-    input.adjustedTotals?.currency !== undefined &&
-    input.adjustedTotals.currency !== input.currency) {
+  const validCurrency = input.currency === "MDL" &&
+    (!input.adjustedTotals || input.adjustedTotals.currency === "MDL");
+  if (!validCurrency) {
     blockers.push("Formularul în mii lei necesită un deviz consecvent în MDL.");
   }
 
@@ -106,7 +107,7 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
   let withReserve: Form9Amounts | null = null;
   let chapters: Form9Draft["chapters"] = [];
   try {
-    if (input.adjustedTotals) {
+    if (input.adjustedTotals && validCurrency) {
       chapters = PROFESSIONAL_GENERAL_ESTIMATE_CHAPTERS.map(({ number, label }) => ({
         id: "chapter-" + number,
         chapterNumber: number,
@@ -119,7 +120,7 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
       }));
       chaptersTotal = checkedAmounts(input.adjustedTotals.totals, "Capitolele 1–12");
       const summed = Object.fromEntries(
-        [...FORM9_COLUMNS, "total"].map((key) => [key, toDecimalString(
+        FORM9_TOTAL_KEYS.map((key) => [key, toDecimalString(
           chapters.reduce((sum, row) => sum.plus(row.amounts![key]), new Decimal(0)),
         )]),
       ) as unknown as Form9Amounts;
@@ -127,7 +128,7 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
         throw new Error("Suma capitolelor 1–12 nu corespunde subtotalului ajustat.");
       }
     } else {
-      blockers.push("Capitolele 1–12 și ajustările normative nu sunt complete.");
+      if (validCurrency) blockers.push("Capitolele 1–12 și ajustările normative nu sunt complete.");
     }
 
     if (input.reserve && chaptersTotal) {
@@ -136,7 +137,7 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
       }
       reserveAmount = checkedAmounts(input.reserve.reserve, "Rezerva");
       withReserve = checkedAmounts(input.reserve.withReserve, "Total cu rezervă");
-      for (const key of [...FORM9_COLUMNS, "total"]) {
+      for (const key of FORM9_TOTAL_KEYS) {
         const expected = new Decimal(chaptersTotal[key]).plus(reserveAmount[key]);
         if (!expected.eq(withReserve[key])) {
           throw new Error("Totalul cu rezervă nu este egal cu baza plus rezerva.");
