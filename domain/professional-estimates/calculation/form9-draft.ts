@@ -57,6 +57,7 @@ export interface Form9Draft {
   indicativeWithVatExcludingSdnc: string | null;
   sdncAnnual: string | null;
   sdncNotApplicable: boolean;
+  sdncExclusionReason: string | null;
   recoverableTemporaryMdl: string | null;
   blockers: string[];
   approvalAllowed: false;
@@ -178,6 +179,15 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
   const sdncAnnual = input.sdnc.ready && input.sdnc.result
     ? input.sdnc.result.annualContributionMdl : null;
   const sdncNotApplicable = input.sdnc.ready && input.sdnc.excluded;
+  const exclusionLabels: Record<string, string> = {
+    public_budget: "Finanțare din bugetul public național",
+    no_building_permit: "Lucrare fără autorizație de construire",
+    personal_individual_house: "Casă individuală pentru uz personal (1–2 familii)",
+    outside_eligible_works: "Tip de lucrare neeligibil",
+  };
+  const exclusionKey = input.sdnc.savedDecision?.exclusionReason;
+  const sdncExclusionReason = sdncNotApplicable && exclusionKey
+    ? exclusionLabels[exclusionKey] ?? "Motiv documentat" : null;
   if (sdncAnnual !== null) {
     blockers.push("Tratamentul includerii SDNC anual 2026 în total și în baza TVA necesită confirmare fiscală.");
   }
@@ -198,7 +208,7 @@ export function buildForm9Draft(input: Form9DraftInput): Form9Draft {
   return {
     chapters, chaptersTotal, reserveAmount, withReserve,
     taxableBase, vatAmount, indicativeWithVatExcludingSdnc,
-    sdncAnnual, sdncNotApplicable, recoverableTemporaryMdl,
+    sdncAnnual, sdncNotApplicable, sdncExclusionReason, recoverableTemporaryMdl,
     blockers, approvalAllowed: false,
   };
 }
