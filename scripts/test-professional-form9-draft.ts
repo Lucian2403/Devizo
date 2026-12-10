@@ -94,7 +94,15 @@ assert.ok(withoutChapters.blockers.some((x) => x.includes("Capitolele")));
 
 const stale = buildForm9Draft({
   ...valid,
-  reserve: { ...reserve, base: { ...reserve.base, constructionWorks: "1" } },
+  reserve: {
+    ...reserve,
+    base: {
+      ...reserve.base,
+      constructionWorks: "1",
+      total: new Decimal(reserve.base.total)
+        .minus(reserve.base.constructionWorks).plus("1").toString(),
+    },
+  },
 });
 assert.equal(stale.chapters.length, 0);
 assert.equal(stale.withReserve, null);
