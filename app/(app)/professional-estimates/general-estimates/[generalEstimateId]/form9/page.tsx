@@ -137,7 +137,8 @@ export default async function Form9DraftPage({
                 SDNC 2026 — contribuție anuală, evidențiată distinct
               </td>
               <td className="border p-2 text-right" colSpan={5}>
-                {draft.sdncNotApplicable ? "Nu se aplică (decizie documentată)"
+                {draft.sdncNotApplicable
+                  ? "Nu se aplică: " + (draft.sdncExclusionReason || "motiv documentat")
                   : draft.sdncAnnual ? form9Thousands(draft.sdncAnnual) + " mii lei"
                     : "—"}
               </td>
