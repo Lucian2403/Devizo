@@ -44,10 +44,10 @@ const valid: Form9DraftInput = {
 };
 const model = buildForm9Draft(valid);
 assert.equal(model.chapters.length, 12);
-assert.equal(model.chapters[1].chapterNumber, 2);
-assert.equal(model.chapters[1].amounts?.constructionWorks, "1000.015");
-assert.equal(model.chapters[8].amounts?.constructionWorks, "100");
-assert.equal(model.chapters[0].amounts?.total, "0");
+assert.equal(model.chapters[1]!.chapterNumber, 2);
+assert.equal(model.chapters[1]!.amounts?.constructionWorks, "1000.015");
+assert.equal(model.chapters[8]!.amounts?.constructionWorks, "100");
+assert.equal(model.chapters[0]!.amounts?.total, "0");
 assert.equal(model.chaptersTotal?.total, totals.totals.total);
 assert.equal(model.reserveAmount?.total, reserve.reserve.total);
 assert.equal(model.withReserve?.total, reserve.withReserve.total);
