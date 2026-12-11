@@ -7,6 +7,7 @@ import {
   getProfessionalVatService,
 } from "@/server/container";
 import { buildForm9Draft } from "@/domain/professional-estimates/calculation/form9-draft";
+import { buildReadinessAudit } from "@/domain/professional-estimates/general-readiness-audit";
 
 /**
  * Recompute every amount from the current organization and live source
@@ -41,5 +42,8 @@ export async function getProfessionalForm9Draft(org: string, id: string) {
     vat, sdnc,
     recoverableTemporaryMdl: temporary.result?.recoverableAmount ?? null,
   });
-  return { estimate, draft };
+  const audit = buildReadinessAudit({
+    estimate, temporary, winter, reserve, vat, sdnc, form9: draft,
+  });
+  return { estimate, draft, audit };
 }
