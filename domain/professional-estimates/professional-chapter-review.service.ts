@@ -21,10 +21,10 @@ export interface ChapterReviewContext {
   }>;
 }
 export type ChapterReviewStatus = "pending" | "verified" | "stale";
-export interface ChapterReviewItem extends ChapterReviewContext["chapters"][number] {
+export type ChapterReviewItem = ChapterReviewContext["chapters"][number] & {
   status: ChapterReviewStatus;
   decision: ChapterReviewRecord | null;
-}
+};
 export interface ChapterReviewView {
   items: ChapterReviewItem[];
   verifiedCount: number;
