@@ -760,11 +760,18 @@ export default async function ProfessionalGeneralEstimateDetailPage({
             Include verificări și sume reconciliate, dar nu reprezintă
             un Deviz General aprobat sau un total fiscal final.
           </p>
-          <Button asChild variant="outline">
-            <Link href={`/professional-estimates/general-estimates/${generalEstimateId}/form9`}>
-              Deschide Formularul nr. 9 (proiect de lucru)
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href={`/professional-estimates/general-estimates/${generalEstimateId}/form9`}>
+                Deschide Formularul nr. 9 (proiect de lucru)
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/professional-estimates/general-estimates/${generalEstimateId}/audit`}>
+                Verifică completitudinea devizului
+              </Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </main>

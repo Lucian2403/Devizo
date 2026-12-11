@@ -78,6 +78,9 @@ export default async function Form9DraftPage({
         <Link className="underline" href={`/professional-estimates/general-estimates/${estimate.id}`}>
           Înapoi la Devizul General
         </Link>
+        <Link className="underline" href={`/professional-estimates/general-estimates/${estimate.id}/audit`}>
+          Verifică completitudinea
+        </Link>
         <PrintForm9Button />
       </div>
       <div className="border-2 border-amber-700 p-3 print-warning">
