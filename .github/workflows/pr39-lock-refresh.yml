@@ -1,6 +1,6 @@
 # Temporary, branch-scoped lockfile regeneration for PR #39.
 # Remove this workflow from the PR once pnpm-lock.yaml is committed.
-# Regeneration pass 2: scoped security overrides.
+# Regeneration pass 3: patched cross-spawn and js-yaml transitive dependencies.
 name: PR39 regenerate security lockfile
 on:
   push:
