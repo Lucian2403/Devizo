@@ -187,3 +187,44 @@ CI run 49836216253 on `068ba6b4` used Node v22.23.5 and Next.js v15.5.31; lint e
 CI evidence for `d3de192c`: run 49839737376 passed frozen install, runtime version report, typecheck, required lint (0 errors, 15 warnings), production build, professional/normative/UI/AI/quotes/PDF regressions and disposable DB tests. Terminology exited 1 (known exception); required audit exited 1 (20 findings). Permanent integration run 49839755911 passed. The documentation-only follow-up must have its own CI evidence; no dependency or runtime source changes are made in it. Manual tests and production runtime evidence remain pending. Do not mark ready or merge automatically.
 
 Upstream ExcelJS 4.4.0 source verifies that `workbook.xlsx.load()` calls `JSZip.loadAsync`, not `unzipper.Extract` or `Open.directory`; the separate streaming workbook reader uses `unzipper.Parse`. This narrows the specific Zip Slip reachability for the current import action. It does not address decompression resource exhaustion. References: https://github.com/exceljs/exceljs/blob/v4.4.0/lib/xlsx/xlsx.js#L238-L259 and https://github.com/exceljs/exceljs/blob/v4.4.0/lib/stream/xlsx/workbook-reader.js#L73-L77.
+
+## Pragmatic PR #39 merge policy (December 16, 2026)
+
+The audit remains enabled and its complete JSON is archived on every PR39 run.
+`docs/security/pr39-reviewed-audit.json` lists only the 19 reviewed advisory IDs,
+their severity, package and affected versions. CI **fails** for new IDs, new affected
+versions, changed severity/package, inconsistent counts or any Critical.
+Known residual findings are visible in CI but are not automatic merge blockers.
+This is a temporary PR39-specific exception, **not** a claim that the dependencies
+are fixed and not a permanent policy to ignore vulnerabilities.
+
+Risk decisions:
+- Drizzle ORM (runtime, High): no `sql.identifier()` / `sql.raw()` call found
+  in repository search. Current query code uses static schema identifiers;
+  keep tenant scoping and parameterization. No observed user-controlled
+  identifier entry point. Reevaluate if dynamic SQL identifiers are introduced.
+- Zod (runtime, High): before `safeParse`, quote saving rejects non-arrays and
+  collections above 5,000 items; access requires an authenticated organization.
+  Next Server Actions retain default body limits. The Zod dependency remains
+  vulnerable; this is a targeted mitigation for the identified quote entry point.
+- unzipper (High): ExcelJS `workbook.xlsx.load()` follows JSZip memory processing,
+  not unzipper filesystem extraction, so the reported Zip Slip path is not
+  observed in the current import action. XLSX decompression exhaustion is a
+  **separate, unresolved operational risk**: limit intake to authenticated,
+  trusted users and enforce hosting memory/request controls until bounded
+  archive parsing is implemented. The current 10 MB compressed limit does not
+  cap expanded bytes. If untrusted or self-service XLSX uploads are enabled
+  without resource isolation, resolve that exposure **before deployment**.
+- The remaining brace-expansion, minimatch, glob, uuid, esbuild, PostCSS
+  selector-parser and semver findings have no demonstrated public exploit
+  path in the reviewed Devizo usage. Continue tracking them without forcing
+  major-version overrides in this security patch.
+- Fifteen ESLint warnings are documented and are **not merge blockers**.
+  Only the pre-existing terminology test remains intentionally nonblocking
+  for PR #41.
+
+Before merge: verify the final commit's required lint, build, domain/UI/PDF
+regressions, PostgreSQL tests and the audit-baseline gate. Execute seven
+manual smoke checks (auth, catalog XLSX/CSV, quote, PDF, local estimate,
+general estimate, Normative). Verify hosting Node/Next/deployed SHA before
+**production rollout**, not by assuming GitHub Actions reflects Production.

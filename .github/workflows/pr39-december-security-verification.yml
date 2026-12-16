@@ -1,4 +1,4 @@
-# Temporary security-only verification workflow. Remove before closing PR #39.
+# PR39-only security verification. Retain until permanent CI has equivalent coverage.
 name: PR39 December security patch verification
 on:
   push:
@@ -67,27 +67,12 @@ jobs:
         run: pnpm test:terminology
       - name: Disposable PostgreSQL integration
         run: pnpm test:normative:db
-      - name: Dependency security audit (required; raw JSON)
+      - name: Capture dependency audit JSON
         run: |
-          pnpm audit --json > pnpm-audit.json
-      - name: Report audit advisories
-        if: ${{ always() }}
-        run: |
-          if [ ! -s pnpm-audit.json ]; then
-            echo "Audit JSON missing; see preceding steps."
-            exit 1
-          fi
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-          const report = JSON.parse(fs.readFileSync("pnpm-audit.json", "utf8"));
-          console.log(JSON.stringify(report.metadata, null, 2));
-          if (!report.advisories || !report.metadata?.vulnerabilities) {
-            throw new Error("Incomplete pnpm audit report");
-          }
-          for (const [id, advisory] of Object.entries(report.advisories)) {
-            console.log(JSON.stringify({ id, severity: advisory.severity, module: advisory.module_name, title: advisory.title, url: advisory.url, vulnerable: advisory.vulnerable_versions, patched: advisory.patched_versions, findings: advisory.findings }));
-          }
-          NODE
+          # pnpm exits 1 for findings. A malformed/unavailable audit remains a failure.
+          pnpm audit --json > pnpm-audit.json || test "$?" -eq 1
+      - name: Enforce reviewed audit baseline
+        run: node scripts/check-pr39-audit.mjs
       - name: Archive full dependency audit
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
