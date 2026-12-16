@@ -6,18 +6,16 @@ PR39 December security verification workflow (Node.js 22, pnpm 9.12.0).
 This file is an *assessment of source-level exposure*, not an assurance
 that the application cannot be exploited.
 
-**Reported count on `068ba6b4`: 20 findings = 9 High + 11 Moderate; 0 Critical.** The text log independently identifies only 9 High and 10 Moderate entries; the remaining finding must be reconciled from JSON.
+**Reconciled JSON audit on `d3de192c`: 20 affected-version findings = 9 High + 11 Moderate; 0 Critical, across 19 advisory IDs.** `esbuild` has two findings under one advisory ID; this is not an undisclosed additional advisory.
 The December 15 preliminary audit counted 9 High + 10 Moderate.
-The count changed when the full audit was rerun on the new lockfile;
-`semver` is now an additional Moderate finding.
-Do not repeat the old count as if it were still current.
+The latest JSON is authoritative for this register. The previous text-only table omitted the second affected `esbuild` version. Do not repeat the old count as if it were current.
 
 ## High — all 9 advisories
 
 | Count | Package / path | Advisory and fixed version | Source-specific Devizo impact |
 | --- | --- | --- | --- |
 | 1 | `drizzle-orm@0.36.4` runtime | GHSA-gpj5-g38j-94v9, >=0.45.2 | The weakness is in SQL *identifier/alias* escaping when names are derived from untrusted input. Repo code search found **no direct `sql.identifier()` or `sql.raw()` usage**. Most query builders use static schema objects. This lowers apparent exploitability but does NOT certify the entire query graph, database permissions or dynamic aliases. Because Drizzle is in runtime DB access, **prioritize an isolated compatibility-tested ORM remediation**. |
-| 2–4 | `brace-expansion` 1.x, 2.x, 4.x via ExcelJS/archiver and ESLint toolchain | GHSA-qhr7-859c-m2p7; fixed 1.1.20 / 2.1.6 / 5.0.11 | Regex/recursive expansion DoS depends on attacker-controlled glob patterns. ExcelJS import does not intentionally expose glob parameters, and ESLint is development tooling; no proven public attacker path, but these packages remain vulnerable in the lockfile. |
+| 2–4 | `brace-expansion` 1.x, 2.x, 5.x (advisory range also includes 4.x) via ExcelJS/archiver and ESLint toolchain | GHSA-qhr7-859c-m2p7; fixed 1.1.20 / 2.1.6 / 5.0.11 | Regex/recursive expansion DoS depends on attacker-controlled glob patterns. ExcelJS import does not intentionally expose glob parameters, and ESLint is development tooling; no proven public attacker path, but these packages remain vulnerable in the lockfile. |
 | 5–7 | Same `brace-expansion` branches | GHSA-6j4f-fj2g-mc7p; fixed 1.1.19 / 2.1.5 / 5.0.10 | Same broad reachability assessment. Multiple alerts on the same installed branches are not nine independent root causes. |
 | 8 | `zod@3.25.76` runtime | GHSA-mrhx-c7xc-m3w5; fixed >=4.6.6 | `schemas/domain/quoteVersion.ts` has **`items: z.array(quoteItemSchema)` with no `.max()`**, fed by a parsed JSON form field in `app/(app)/quotes/actions.ts`. Other AI-extraction arrays are length-bounded. This is a concrete validation entry point for oversized collections, subject to Next Server Action request-body limits. **Keep as potentially applicable** until payload-size guards/array bounds and a supported Zod migration are regression-tested. |
 | 9 | `unzipper@0.10.14` via `exceljs@4.4.0` | GHSA-2756-j7rr-9464; fixed >=0.12.5 | A user can upload a <=10 MB XLSX in `app/(app)/catalog/import/actions.ts`, which passes bytes to `workbook.xlsx.load(buffer)`. The specific Zip Slip advisory concerns filesystem extraction via `Extract` or `Open.directory`; **Devizo has no direct unzipper extraction call**. This limits the currently observed arbitrary-file-write path, but ExcelJS dependency behavior and compressed XLSX payload safety still need an isolated review. |
@@ -33,17 +31,46 @@ Source pages:
 
 | Count | Dependency / origin | Advisory | Preliminary exposure |
 | --- | --- | --- | --- |
-| 1 | `esbuild@0.19.12` via `drizzle-kit` | GHSA-67mh-4wv8-2f99 | Primarily development/administrative tool. Concern is exposed dev-server request access, not ordinary production web routes. |
-| 2 | `uuid@8.3.2` via ExcelJS | GHSA-w5hq-g745-h8pq | Confirm whether affected buffer-writing API is invoked in ExcelJS; no direct use found in Devizo application code. |
-| 3–5 | `brace-expansion` 1.x, 2.x, 4.x | GHSA-q2hr-2g5m-vwhr | Glob DoS; mostly ExcelJS/archiver and lint tooling; no direct public glob API observed. |
-| 6 | `postcss-selector-parser` via TailwindCSS | GHSA-rj75-hqrm-r3gf | CSS build/development toolchain, not identified in request processing. |
-| 7 | `minimatch` via ESLint toolchain | GHSA-g3hv-75wg-m249 | Development tooling; avoid untrusted glob input in tooling. |
-| 8 | `minimatch` via ESLint toolchain | GHSA-c859-jr93-m5j4 | Same underlying package chain; separate advisory. |
-| 9 | `glob` via ExcelJS/archiver | GHSA-c6wh-w8c3-cv3g | Check archive operations, potentially reachable through XLSX processing if a transitive code path uses attacker-defined glob/ignore patterns. |
-| 10 | `semver@6.3.1` via ESLint toolchain | GHSA-rfgr-cjwv-66j6; fixed >=6.3.2 | Development tooling; no direct public semver-expression evaluation identified. |
-| 11 | Unidentified in text log | Pending raw JSON | Do not invent an advisory or assume a duplicate; reconcile metadata, advisory IDs and findings/paths from the raw report. |
+| 1–2 | `esbuild@0.19.12` via `drizzle-kit`; `esbuild@0.18.20` direct and via `@esbuild-kit/core-utils` | GHSA-67mh-4wv8-2f99; advisory 1102341; fixed >=0.25.0 | Two affected-version findings under one advisory ID. Development/administrative tooling; never expose the esbuild dev server. No ordinary production route identified. |
+| 3 | `uuid@8.3.2` via ExcelJS | GHSA-w5hq-g745-h8pq | Confirm whether affected buffer-writing API is invoked in ExcelJS; no direct use found in Devizo application code. |
+| 4–6 | `brace-expansion` 1.x, 2.x, 5.x (advisory range also includes 4.x) | GHSA-q2hr-2g5m-vwhr | Glob DoS; mostly ExcelJS/archiver and lint tooling; no direct public glob API observed. |
+| 7 | `postcss-selector-parser` via TailwindCSS | GHSA-rj75-hqrm-r3gf | CSS build/development toolchain, not identified in request processing. |
+| 8 | `minimatch` via ESLint toolchain | GHSA-g3hv-75wg-m249 | Development tooling; avoid untrusted glob input in tooling. |
+| 9 | `minimatch` via ESLint toolchain | GHSA-c859-jr93-m5j4 | Same underlying package chain; separate advisory. |
+| 10 | `glob` via ExcelJS/archiver | GHSA-c6wh-w8c3-cv3g | Check archive operations, potentially reachable through XLSX processing if a transitive code path uses attacker-defined glob/ignore patterns. |
+| 11 | `semver@6.3.1` via ESLint toolchain | GHSA-rfgr-cjwv-66j6; fixed >=6.3.2 | Development tooling; no direct public semver-expression evaluation identified. |
 
-The text log of run 49836216253 reports **11 Moderate** in total, with 10 identifiable entries above. No artifact was attached to that run. The revised workflow writes `pnpm audit --json` to an artifact named `pr39-pnpm-audit-<commit SHA>` and prints advisory IDs, versions and findings. A nonzero audit exit remains a CI failure; the artifact is uploaded even after failure. Reconcile the count before sign-off. No remediation is silently suppressed.
+The full report was generated by `pnpm audit --json` in run 49839737376, job 153569815148, on `d3de192c`. `Object.values(report.advisories)` contains 19 records (9 High, 10 Moderate); summing `findings.length` by severity yields 9 High and 11 Moderate, matching metadata. Advisory 1102341 has two affected versions. The audit command exited 1 as expected; report and artifact upload succeeded.
+
+- Run: https://github.com/Lucian2403/Devizo/actions/runs/49839737376
+- Raw JSON ZIP: https://github.com/Lucian2403/Devizo/actions/runs/49839737376/artifacts/17018218489 (expires January 15, 2027)
+- Artifact SHA-256: `bfd0100077065d1af6efd3eed855b2d2ec6bb4ba6f8a03b434dbca22d8cc9a82`
+
+### Complete advisory-ID inventory from JSON
+
+| ID | Severity | Package | Installed version(s) | Patched range | GHSA |
+| --- | --- | --- | --- | --- | --- |
+| 1102341 | moderate | `esbuild` | `0.19.12`, `0.18.20` | `>=0.25.0` | [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99) |
+| 1116251 | high | `drizzle-orm` | `0.36.4` | `>=0.45.2` | [GHSA-gpj5-g38j-94v9](https://github.com/advisories/GHSA-gpj5-g38j-94v9) |
+| 1119441 | moderate | `uuid` | `8.3.2` | `>=11.1.1` | [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) |
+| 1240100 | moderate | `brace-expansion` | `1.1.18` | `>=1.1.21` | [GHSA-q2hr-2g5m-vwhr](https://github.com/advisories/GHSA-q2hr-2g5m-vwhr) |
+| 1240101 | moderate | `brace-expansion` | `2.1.4` | `>=2.1.7` | [GHSA-q2hr-2g5m-vwhr](https://github.com/advisories/GHSA-q2hr-2g5m-vwhr) |
+| 1240103 | moderate | `brace-expansion` | `5.0.9` | `>=5.0.12` | [GHSA-q2hr-2g5m-vwhr](https://github.com/advisories/GHSA-q2hr-2g5m-vwhr) |
+| 1240104 | high | `brace-expansion` | `1.1.18` | `>=1.1.20` | [GHSA-qhr7-859c-m2p7](https://github.com/advisories/GHSA-qhr7-859c-m2p7) |
+| 1240105 | high | `brace-expansion` | `2.1.4` | `>=2.1.6` | [GHSA-qhr7-859c-m2p7](https://github.com/advisories/GHSA-qhr7-859c-m2p7) |
+| 1240107 | high | `brace-expansion` | `5.0.9` | `>=5.0.11` | [GHSA-qhr7-859c-m2p7](https://github.com/advisories/GHSA-qhr7-859c-m2p7) |
+| 1240108 | high | `brace-expansion` | `1.1.18` | `>=1.1.19` | [GHSA-6j4f-fj2g-mc7p](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p) |
+| 1240109 | high | `brace-expansion` | `2.1.4` | `>=2.1.5` | [GHSA-6j4f-fj2g-mc7p](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p) |
+| 1240111 | high | `brace-expansion` | `5.0.9` | `>=5.0.10` | [GHSA-6j4f-fj2g-mc7p](https://github.com/advisories/GHSA-6j4f-fj2g-mc7p) |
+| 1243066 | high | `zod` | `3.25.76` | `>=4.6.6` | [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) |
+| 1243379 | moderate | `postcss-selector-parser` | `6.1.4` | `>=6.1.5` | [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf) |
+| 1244623 | moderate | `minimatch` | `10.2.6` | `>=11.0.1` | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) |
+| 1251034 | moderate | `minimatch` | `10.2.6` | `>=11.0.8` | [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) |
+| 1251594 | moderate | `glob` | `7.2.3` | `>=14.0.6` | [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) |
+| 1252759 | high | `unzipper` | `0.10.14` | `>=0.12.5` | [GHSA-2756-j7rr-9464](https://github.com/advisories/GHSA-2756-j7rr-9464) |
+| 1253089 | moderate | `semver` | `6.3.1` | `>=6.3.2` | [GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) |
+
+No remediation is silently suppressed.
 
 ## Node.js runtime and Sharp
 
@@ -157,4 +184,6 @@ CI run 49836216253 on `068ba6b4` used Node v22.23.5 and Next.js v15.5.31; lint e
 - General Estimate: aggregate local/object estimates, verify temporary works, winter, reserve, SDNC, VAT and Form 9.
 - Normative: browse/search sources, open evidence and check permissions and decision persistence.
 
-All manual results and the new HEAD CI are pending; do not mark ready or merge automatically.
+CI evidence for `d3de192c`: run 49839737376 passed frozen install, runtime version report, typecheck, required lint (0 errors, 15 warnings), production build, professional/normative/UI/AI/quotes/PDF regressions and disposable DB tests. Terminology exited 1 (known exception); required audit exited 1 (20 findings). Permanent integration run 49839755911 passed. The documentation-only follow-up must have its own CI evidence; no dependency or runtime source changes are made in it. Manual tests and production runtime evidence remain pending. Do not mark ready or merge automatically.
+
+Upstream ExcelJS 4.4.0 source verifies that `workbook.xlsx.load()` calls `JSZip.loadAsync`, not `unzipper.Extract` or `Open.directory`; the separate streaming workbook reader uses `unzipper.Parse`. This narrows the specific Zip Slip reachability for the current import action. It does not address decompression resource exhaustion. References: https://github.com/exceljs/exceljs/blob/v4.4.0/lib/xlsx/xlsx.js#L238-L259 and https://github.com/exceljs/exceljs/blob/v4.4.0/lib/stream/xlsx/workbook-reader.js#L73-L77.
