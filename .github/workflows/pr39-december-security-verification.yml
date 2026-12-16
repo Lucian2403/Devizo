@@ -50,8 +50,7 @@ jobs:
           pnpm why sharp postcss cross-spawn js-yaml
       - name: Typecheck
         run: pnpm typecheck
-      - name: Lint baseline (visible pre-existing errors; no rule suppression)
-        continue-on-error: true
+      - name: Lint (required)
         run: pnpm lint
       - name: Production build
         run: pnpm build
@@ -68,6 +67,32 @@ jobs:
         run: pnpm test:terminology
       - name: Disposable PostgreSQL integration
         run: pnpm test:normative:db
-      - name: Dependency security audit (visible, not suppressed)
-        continue-on-error: true
-        run: pnpm audit --audit-level moderate
+      - name: Dependency security audit (required; raw JSON)
+        run: |
+          pnpm audit --json > pnpm-audit.json
+      - name: Report audit advisories
+        if: ${{ always() }}
+        run: |
+          if [ ! -s pnpm-audit.json ]; then
+            echo "Audit JSON missing; see preceding steps."
+            exit 1
+          fi
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const report = JSON.parse(fs.readFileSync("pnpm-audit.json", "utf8"));
+          console.log(JSON.stringify(report.metadata, null, 2));
+          if (!report.advisories || !report.metadata?.vulnerabilities) {
+            throw new Error("Incomplete pnpm audit report");
+          }
+          for (const [id, advisory] of Object.entries(report.advisories)) {
+            console.log(JSON.stringify({ id, severity: advisory.severity, module: advisory.module_name, title: advisory.title, url: advisory.url, vulnerable: advisory.vulnerable_versions, patched: advisory.patched_versions, findings: advisory.findings }));
+          }
+          NODE
+      - name: Archive full dependency audit
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr39-pnpm-audit-${{ github.sha }}
+          path: pnpm-audit.json
+          if-no-files-found: error
+          retention-days: 30

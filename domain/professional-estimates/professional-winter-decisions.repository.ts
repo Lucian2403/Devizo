@@ -42,7 +42,7 @@ export type SaveWinterDecisionInput =
           };
     };
 
-export interface PersistedWinterDecisionInput extends Omit<WinterDecisionRecord, "id" | "organizationId" | "generalEstimateId" | "updatedAt"> {}
+export type PersistedWinterDecisionInput = Omit<WinterDecisionRecord, "id" | "organizationId" | "generalEstimateId" | "updatedAt">;
 
 export interface ProfessionalWinterDecisionsRepository {
   getGeneralEstimate(

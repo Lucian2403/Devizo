@@ -6,7 +6,7 @@ PR39 December security verification workflow (Node.js 22, pnpm 9.12.0).
 This file is an *assessment of source-level exposure*, not an assurance
 that the application cannot be exploited.
 
-**Current verified count: 20 advisories = 9 High + 11 Moderate; 0 Critical.**
+**Reported count on `068ba6b4`: 20 findings = 9 High + 11 Moderate; 0 Critical.** The text log independently identifies only 9 High and 10 Moderate entries; the remaining finding must be reconciled from JSON.
 The December 15 preliminary audit counted 9 High + 10 Moderate.
 The count changed when the full audit was rerun on the new lockfile;
 `semver` is now an additional Moderate finding.
@@ -40,13 +40,10 @@ Source pages:
 | 7 | `minimatch` via ESLint toolchain | GHSA-g3hv-75wg-m249 | Development tooling; avoid untrusted glob input in tooling. |
 | 8 | `minimatch` via ESLint toolchain | GHSA-c859-jr93-m5j4 | Same underlying package chain; separate advisory. |
 | 9 | `glob` via ExcelJS/archiver | GHSA-c6wh-w8c3-cv3g | Check archive operations, potentially reachable through XLSX processing if a transitive code path uses attacker-defined glob/ignore patterns. |
-| 10 | `semver@6.x` via ESLint toolchain | ReDoS advisory reported by pnpm | Development tooling; no direct public semver-expression evaluation identified. |
-| 11 | Another Moderate finding is **not** independently listed by pnpm? | — | **Reconcile against the latest report before final sign-off**; listed rows above count 10 (1+1+3+1+1+1+1+1=10). |
+| 10 | `semver@6.3.1` via ESLint toolchain | GHSA-rfgr-cjwv-66j6; fixed >=6.3.2 | Development tooling; no direct public semver-expression evaluation identified. |
+| 11 | Unidentified in text log | Pending raw JSON | Do not invent an advisory or assume a duplicate; reconcile metadata, advisory IDs and findings/paths from the raw report. |
 
-The package audit reports **11 Moderate** in total. The table is intentionally
-not a claim of complete identification without the raw JSON audit output;
-extract an archived JSON/SARIF report before signing off this register.
-No remediation is silently suppressed.
+The text log of run 49836216253 reports **11 Moderate** in total, with 10 identifiable entries above. No artifact was attached to that run. The revised workflow writes `pnpm audit --json` to an artifact named `pr39-pnpm-audit-<commit SHA>` and prints advisory IDs, versions and findings. A nonzero audit exit remains a CI failure; the artifact is uploaded even after failure. Reconcile the count before sign-off. No remediation is silently suppressed.
 
 ## Node.js runtime and Sharp
 
@@ -128,3 +125,36 @@ https://nextjs.org/docs/app/guides/upgrading/version-16
 
 Do not merge PR #39 as an assertion that remaining dependency findings
 are resolved or that deployed runtime has been verified.
+
+## Closure review: lint baseline and temporary controls
+
+CI run 49836216253 on `068ba6b4` used Node v22.23.5 and Next.js v15.5.31; lint exited 1. Three localized corrections preserve the JSX text and replace two redundant interfaces with equivalent aliases. Required lint no longer uses continue-on-error. The 15 warning locations from the baseline are unchanged in the original PR diff; whether the previous ESLint version emitted the exact same diagnostics is not established.
+
+| File | Lines / rule | Count |
+| --- | --- | --- |
+| temporary-works-forms.tsx | 125, exhaustive-deps | 1 |
+| winter-conditions-forms.tsx | 86, exhaustive-deps | 1 |
+| app/(app)/quotes/actions.ts | 148, 149, 194, 195, no-unused-vars | 4 |
+| calculation/temporary-works.ts | 167, no-unused-vars | 1 |
+| transcription.provider.ts | 91, no-unused-vars | 1 |
+| postcss.config.mjs | 2, no-anonymous-default-export | 1 |
+| scripts/embed-catalog.ts | 26, no-unused-vars | 1 |
+| scripts/test-quotes.ts | 379, 380, 381, 389, 390, no-unused-vars | 5 |
+
+- Drizzle: retain static schema identifiers and parameterized values; do not accept user-supplied identifiers, aliases or raw SQL. Restrict DB privileges, verify tenant isolation and complete query-path review; no demonstrated unauthenticated injection path in reviewed code, not proof of safety.
+- Zod: `saveDraft` authenticates and checks organization before parsing. Reject non-array and over 5,000 items before Zod element validation (same row ceiling as catalog import, provisional defensive limit); default Next server-action body limit remains in effect. Public sign-in/up schemas accept scalar strings, not arrays. Review all remaining collection validators (including AI and client-supplied records) before claiming mitigation is complete. Rate limiting and supported Zod upgrade remain open.
+- ExcelJS/unzipper: `parseUpload` checks authenticated organization, extension and compressed size, then uses `workbook.xlsx.load`, not a direct filesystem extractor. The row limit is applied after parsing and does not bound decompressed size. Verify ExcelJS dependency execution paths and add bounded archive processing or disable untrusted XLSX intake at deployment until reviewed; prefer CSV for untrusted sources. No claim of full remediation.
+- Permanent `postgres-integration.yml` covers frozen install, typecheck, professional/normative/UI and disposable DB tests only. It lacks lint, build, AI, quotes, PDF and audit. Keep the temporary workflow until equivalent permanent coverage is demonstrated. Only terminology may continue on error (PR #41).
+- Production: no runtime evidence; CI is not hosting. Verify actual deployed SHA, Node and Next versions from hosting logs/runtime, plus Sharp compatibility.
+
+## Manual checklist (pending, test environment only)
+
+- Sign in/out; refresh and check protected pages and tenant isolation.
+- Catalog: create/edit item; import valid CSV/XLSX and reject invalid file/rows; preview then confirm.
+- Commercial quote: create, edit, calculate, save, send/freeze and create new version; reject oversize items without save.
+- PDF: download frozen quote, compare metadata, totals, fonts, diacritics and filenames; check unauthenticated access denied.
+- Local estimate: create, add resource/norm, set quantities, recalculate, reopen and compare totals.
+- General Estimate: aggregate local/object estimates, verify temporary works, winter, reserve, SDNC, VAT and Form 9.
+- Normative: browse/search sources, open evidence and check permissions and decision persistence.
+
+All manual results and the new HEAD CI are pending; do not mark ready or merge automatically.
