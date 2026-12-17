@@ -64,7 +64,7 @@ async function atest(name: string, fn: () => Promise<void> | void) {
 let idCounter = 0;
 const nextId = () => `id-${++idCounter}`;
 
-interface StoredVersion extends Omit<QuoteVersion, "items"> {}
+type StoredVersion = Omit<QuoteVersion, "items">;
 
 interface FakeLiveSource {
   projectName: string;
