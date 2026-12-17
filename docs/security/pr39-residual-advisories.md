@@ -147,7 +147,7 @@ https://nextjs.org/docs/app/guides/upgrading/version-16
 | PR #39 | Framework December patch + lockfile, full regression rerun | In progress |
 | Hosting owner | Inspect actual production Node/version/exposure and redeploy if public | Not verified |
 | Security follow-up | Isolated Drizzle and Zod hardening; ExcelJS/unzipper review | Open |
-| PR #41 | Scope commercial terminology test correctly; include full CI/lint baseline | Planned |
+| Roadmap PR 1 (was PR #41) | Scope commercial terminology test correctly; permanent CI with lint/build/audit | Planned |
 | Separate framework PR | Controlled Next.js 16.5.2 migration | Planned |
 
 Do not merge PR #39 as an assertion that remaining dependency findings
@@ -228,3 +228,33 @@ regressions, PostgreSQL tests and the audit-baseline gate. Execute seven
 manual smoke checks (auth, catalog XLSX/CSV, quote, PDF, local estimate,
 general estimate, Normative). Verify hosting Node/Next/deployed SHA before
 **production rollout**, not by assuming GitHub Actions reflects Production.
+
+## Product Owner acceptance (head `9f40b46`)
+
+CI on `9f40b46`: PR39 verification (install, typecheck, lint, build, regressions,
+disposable DB, audit-baseline gate) and permanent PostgreSQL integration both
+**success**; PR is mergeable, no conflicts. No merge-blocking defect found. The
+only non-passing step is the known terminology test (`continue-on-error`,
+roadmap PR 1). The temporary workflow stays until the permanent one covers the
+same checks ([roadmap](../roadmap.md)).
+
+| Risk | Class | Condition |
+| --- | --- | --- |
+| Next.js December advisories | Fixed (15.5.31) | Deployed version unverified; check before rollout. |
+| Drizzle, Zod | Accepted, mitigated | No dynamic identifiers; quote input bounded. Re-review on change. |
+| ExcelJS/unzipper decompression exhaustion | **Open, deployment-gating** | Resolve before enabling untrusted/self-service XLSX; prefer CSV. |
+| Other transitive findings (brace-expansion, minimatch, glob, uuid, esbuild, PostCSS, semver) | Accepted, non-blocking | No demonstrated reachable path; baseline gate fails on new IDs. |
+| 15 ESLint warnings | Accepted, non-blocking | Unchanged baseline. |
+| Production exposure, Node/Sharp | Unverified, deployment-gating | Owner checks hosting; no deployment here. |
+| Rate limiting, Next 16 upgrade | Deferred | Outside Phase 1. |
+
+### Manual acceptance (test environment, two organizations A and B)
+
+1. Open `/sign-in`, click **Autentificare**. Reload `/catalog`: still signed in. Click **Ieși**, open `/catalog`: redirected to sign-in. Sign in as B: A's catalog, customers and projects are not visible.
+2. **Catalog** → open `/catalog/import`. Upload a valid CSV, **Continuă**, map columns, **Validează**: preview shows counts. Click **Importă**: items appear in **Catalog**. Repeat with a .txt file and a CSV with an empty price: both rejected, nothing imported.
+3. **Proiecte** → open a project → open a draft quote. Change a quantity, click **Salvează modificările**, reload: values and totals persist.
+4. On a quote version page click **Creează versiune nouă**, then **Descarcă PDF**: totals, diacritics and filename match; the previous version is unchanged. Open the PDF URL signed out: access denied.
+5. **Devize** → **Deviz profesional nou**: create a local estimate, add a norm/resource, set quantities, save, reopen: totals identical.
+6. **Devize** → **Devize generale** → open a 2026 MDL deviz → click **Verifică completitudinea devizului**, then back and **Deschide Formularul nr. 9**: state remains NEAPROBAT; changing an included estimate invalidates the reserve/VAT until reconfirmed.
+7. **Normative**: search a source, open its evidence, confirm B cannot see A's decisions.
+

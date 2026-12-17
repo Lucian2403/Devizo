@@ -618,6 +618,14 @@ Then propose the first development milestones in implementation order.
 
 Keep the answer practical and concise.
 
+## Development Efficiency Protocol
+
+All AI agents working in this repository (Claude Code, GitHub Copilot, others) follow
+[.github/copilot-instructions.md](.github/copilot-instructions.md), the single source of truth for the
+working protocol: DRY/KISS/YAGNI, proportional model selection, targeted verification,
+calculation integrity, regulatory traceability, tenant isolation and the 150-word
+completion report. The rules in this file remain in force.
+
 ## Normative Intelligence guardrails
 
 The professional estimate domain includes a normative-intelligence layer. See
