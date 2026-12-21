@@ -111,6 +111,14 @@ function validChapter(value: number): value is ProfessionalGeneralEstimateChapte
   );
 }
 
+export function includedLocalEstimateIds(
+  objectEstimate: Pick<ProfessionalObjectEstimateView, "entries">,
+): string[] {
+  return objectEstimate.entries
+    .filter(({ included }) => included)
+    .map(({ calculationContextId }) => calculationContextId);
+}
+
 export class ProfessionalGeneralEstimateService {
   constructor(
     private readonly repository: ProfessionalGeneralEstimateRepository,
@@ -227,6 +235,7 @@ export class ProfessionalGeneralEstimateService {
       objectEstimateId,
     );
     this.assertEligible(estimate, objectEstimate);
+    this.assertNoSharedLocalEstimates(estimate, objectEstimate, null);
     const inserted = await this.repository.addEntry(
       organizationId,
       generalEstimateId,
@@ -258,6 +267,14 @@ export class ProfessionalGeneralEstimateService {
       throw new ProfessionalGeneralEstimateValidationError(
         "Nu există modificări valide pentru poziția devizului general.",
       );
+    }
+    if (data.included === true) {
+      const estimate = await this.get(organizationId, generalEstimateId);
+      const entry = estimate.entries.find(({ id }) => id === entryId);
+      if (!entry) throw new ProfessionalGeneralEstimateNotFoundError();
+      if (entry.objectEstimate) {
+        this.assertNoSharedLocalEstimates(estimate, entry.objectEstimate, entryId);
+      }
     }
     const updated = await this.repository.updateEntry(
       organizationId,
@@ -329,6 +346,7 @@ export class ProfessionalGeneralEstimateService {
               entry.objectEstimate!.totals!.equipmentFurnitureInventory,
             otherCosts: entry.objectEstimate!.totals!.otherCosts,
             currency: entry.objectEstimate!.currency,
+            localEstimateIds: includedLocalEstimateIds(entry.objectEstimate!),
           })),
         );
       } catch (error) {
@@ -394,6 +412,25 @@ export class ProfessionalGeneralEstimateService {
       estimate.currency,
     );
     if (error) throw new ProfessionalGeneralEstimateValidationError(error);
+  }
+
+  /** A local estimate may reach the general estimate through one included object estimate only. */
+  private assertNoSharedLocalEstimates(
+    estimate: ProfessionalGeneralEstimateView,
+    objectEstimate: ProfessionalObjectEstimateView,
+    ignoredEntryId: string | null,
+  ): void {
+    const candidate = new Set(includedLocalEstimateIds(objectEstimate));
+    for (const entry of estimate.entries) {
+      if (!entry.included || entry.id === ignoredEntryId || !entry.objectEstimate) continue;
+      const shared = includedLocalEstimateIds(entry.objectEstimate)
+        .find((id) => candidate.has(id));
+      if (shared) {
+        throw new ProfessionalGeneralEstimateValidationError(
+          `Devizul local ${shared} este deja inclus prin devizul pe obiect „${entry.objectEstimate.name}”.`,
+        );
+      }
+    }
   }
 
   private validateIds(generalEstimateId: string, sourceId: string): void {

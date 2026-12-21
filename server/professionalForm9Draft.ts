@@ -1,11 +1,8 @@
 import {
-  getProfessionalGeneralEstimateService,
-  getProfessionalTemporaryWorksService,
-  getProfessionalWinterConditionsService,
-  getProfessionalGeneralReserveService,
   getProfessionalSdncService,
   getProfessionalVatService,
 } from "@/server/container";
+import { loadProfessionalGeneralEstimateChain } from "@/server/professionalGeneralEstimateChain";
 import { buildForm9Draft } from "@/domain/professional-estimates/calculation/form9-draft";
 import { buildReadinessAudit } from "@/domain/professional-estimates/general-readiness-audit";
 
@@ -14,23 +11,10 @@ import { buildReadinessAudit } from "@/domain/professional-estimates/general-rea
  * documents. Nothing numerical comes from route params or browser input.
  */
 export async function getProfessionalForm9Draft(org: string, id: string) {
-  const estimate = await getProfessionalGeneralEstimateService().get(org, id);
-  const common = {
-    id: estimate.id, valuationDate: estimate.valuationDate,
-    currency: estimate.currency, complete: estimate.complete, totals: estimate.totals,
-  };
-  const temporary = await getProfessionalTemporaryWorksService().getView(org, common);
-  const winter = await getProfessionalWinterConditionsService().getView(org, common, temporary);
-  const reserve = await getProfessionalGeneralReserveService().getView(
-    org, estimate.id, estimate.valuationDate,
-    winter.complete ? winter.adjustedTotals : null,
-  );
+  const { estimate, temporary, winter, reserve, vatContext } =
+    await loadProfessionalGeneralEstimateChain(org, id);
   const [vat, sdnc] = await Promise.all([
-    getProfessionalVatService().getView(org, estimate.id, {
-      valuationDate: estimate.valuationDate,
-      currency: estimate.currency,
-      withReserve: reserve.ready && reserve.result ? reserve.result.withReserve : null,
-    }),
+    getProfessionalVatService().getView(org, estimate.id, vatContext),
     getProfessionalSdncService().getView(
       org, estimate.id, estimate.valuationDate, reserve.ready,
     ),

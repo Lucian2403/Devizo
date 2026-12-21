@@ -4,7 +4,7 @@ import {
   type VatAmounts,
 } from "../domain/professional-estimates/calculation/vat-2026";
 import {
-  ProfessionalVatError, ProfessionalVatService, VAT_2026_LEGAL,
+  ProfessionalVatError, ProfessionalVatService, VAT_2026_LEGAL, vatSourceReferences,
   type VatDecisionInput, type VatEstimateContext,
 } from "../domain/professional-estimates/professional-vat.service";
 import type {
@@ -52,10 +52,33 @@ assert.equal(calculateStandardVat2026({
 
 const ORG = "10000000-0000-4000-8000-000000000001";
 const ESTIMATE = "20000000-0000-4000-8000-000000000001";
+type SourceEstimate = Parameters<typeof vatSourceReferences>[0];
+function sourceEstimate(localIds: string[], subtotal = "1150"): SourceEstimate {
+  return {
+    entries: [{
+      id: "40000000-0000-4000-8000-000000000001",
+      objectEstimateId: "50000000-0000-4000-8000-000000000001",
+      chapterNumber: 2,
+      included: true,
+      objectEstimate: {
+        entries: localIds.map((calculationContextId) => ({
+          calculationContextId, costCategory: "construction_works", included: true,
+          localEstimate: { subtotal },
+        })),
+      },
+    }],
+  } as unknown as SourceEstimate;
+}
+const reserveDecision = {
+  id: "60000000-0000-4000-8000-000000000001",
+  updatedAt: new Date("2026-12-09T10:00:00Z"),
+};
+const decisions = { temporaryWorks: null, winterConditions: null, generalReserve: reserveDecision };
 const context: VatEstimateContext = {
   valuationDate: "2026-12-09",
   currency: "MDL",
   withReserve: { ...ceiling, total: "2300" },
+  sources: vatSourceReferences(sourceEstimate(["local-a", "local-b"]), decisions),
 };
 const taxable: VatDecisionInput = {
   mode: "standard_20",
@@ -127,6 +150,29 @@ async function main() {
   const stale = await service.getView(ORG, ESTIMATE, changed);
   assert.equal(stale.ready, false);
   assert.equal(stale.calculation, null);
+  // Source provenance: same totals, different or re-decided sources => invalid.
+  const unchangedSources = {
+    ...context,
+    sources: vatSourceReferences(sourceEstimate(["local-b", "local-a"]), { ...decisions }),
+  };
+  assert.equal((await service.getView(ORG, ESTIMATE, unchangedSources)).ready, true,
+    "identical sources in another order keep the VAT decision valid");
+  for (const [label, sources] of [
+    ["replaced local estimate", vatSourceReferences(sourceEstimate(["local-a", "local-c"]), decisions)],
+    ["local amounts shifted", vatSourceReferences(sourceEstimate(["local-a", "local-b"], "1151"), decisions)],
+    ["reserve decision updated", vatSourceReferences(sourceEstimate(["local-a", "local-b"]), {
+      ...decisions,
+      generalReserve: { ...reserveDecision, updatedAt: new Date("2026-12-10T10:00:00Z") },
+    })],
+    ["winter decision added", vatSourceReferences(sourceEstimate(["local-a", "local-b"]), {
+      ...decisions, winterConditions: reserveDecision,
+    })],
+  ] as const) {
+    const view = await service.getView(ORG, ESTIMATE, { ...context, sources });
+    assert.equal(view.ready, false, `${label} with unchanged totals invalidates VAT`);
+    assert.equal(view.calculation, null, label);
+  }
+  assert.ok(await repo.getDecision(ORG, ESTIMATE), "the historical decision is preserved");
   assert.equal((await service.getView(ORG, ESTIMATE, {
     ...context, withReserve: null,
   })).ready, false);

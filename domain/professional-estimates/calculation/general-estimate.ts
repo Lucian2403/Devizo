@@ -63,6 +63,8 @@ export interface ProfessionalGeneralEstimateAggregationEntry {
   equipmentFurnitureInventory: string;
   otherCosts: string;
   currency: SupportedCurrency;
+  /** Local estimates included in the object estimate; each may be counted once. */
+  localEstimateIds?: readonly string[];
 }
 
 export class ProfessionalGeneralEstimateAggregationError extends Error {
@@ -132,6 +134,7 @@ export function calculateProfessionalGeneralEstimate(
   >;
   const allAmounts = emptyAmounts();
   const seenObjectEstimates = new Set<string>();
+  const seenLocalEstimates = new Set<string>();
 
   for (const entry of entries) {
     if (
@@ -154,6 +157,14 @@ export function calculateProfessionalGeneralEstimate(
       );
     }
     seenObjectEstimates.add(entry.objectEstimateId);
+    for (const localEstimateId of entry.localEstimateIds ?? []) {
+      if (seenLocalEstimates.has(localEstimateId)) {
+        throw new ProfessionalGeneralEstimateAggregationError(
+          `Devizul local ${localEstimateId} este inclus de mai multe ori în devizul general.`,
+        );
+      }
+      seenLocalEstimates.add(localEstimateId);
+    }
 
     const chapter = chapterAmounts[
       entry.chapterNumber as ProfessionalGeneralEstimateChapterNumber
