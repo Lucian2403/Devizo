@@ -99,6 +99,11 @@ export async function saveDraft(
     return { error: "Articole invalide." };
   }
 
+  // Reject oversized collections before Zod validates each item.
+  if (!Array.isArray(rawItems) || rawItems.length > 5000) {
+    return { error: "Articole invalide sau prea multe (maximum 5000)." };
+  }
+
   const parsed = draftUpdateSchema.safeParse({
     notes: formData.get("notes") || undefined,
     validityDays: formData.get("validityDays") || undefined,

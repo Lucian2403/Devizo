@@ -327,7 +327,7 @@ export function AiAssistant({
                         {matched.item.description || matched.item.concept}
                       </span>
                       <span className="ml-1.5 text-[12px] text-muted-foreground">
-                        „{matched.item.rawText}"
+                        „{matched.item.rawText}&quot;
                       </span>
                     </span>
                   </label>

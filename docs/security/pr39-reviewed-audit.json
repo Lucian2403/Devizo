@@ -1,0 +1,136 @@
+{
+  "1102341": {
+    "module": "esbuild",
+    "severity": "moderate",
+    "versions": [
+      "0.18.20",
+      "0.19.12"
+    ]
+  },
+  "1116251": {
+    "module": "drizzle-orm",
+    "severity": "high",
+    "versions": [
+      "0.36.4"
+    ]
+  },
+  "1119441": {
+    "module": "uuid",
+    "severity": "moderate",
+    "versions": [
+      "8.3.2"
+    ]
+  },
+  "1240100": {
+    "module": "brace-expansion",
+    "severity": "moderate",
+    "versions": [
+      "1.1.18"
+    ]
+  },
+  "1240101": {
+    "module": "brace-expansion",
+    "severity": "moderate",
+    "versions": [
+      "2.1.4"
+    ]
+  },
+  "1240103": {
+    "module": "brace-expansion",
+    "severity": "moderate",
+    "versions": [
+      "5.0.9"
+    ]
+  },
+  "1240104": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "1.1.18"
+    ]
+  },
+  "1240105": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "2.1.4"
+    ]
+  },
+  "1240107": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "5.0.9"
+    ]
+  },
+  "1240108": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "1.1.18"
+    ]
+  },
+  "1240109": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "2.1.4"
+    ]
+  },
+  "1240111": {
+    "module": "brace-expansion",
+    "severity": "high",
+    "versions": [
+      "5.0.9"
+    ]
+  },
+  "1243066": {
+    "module": "zod",
+    "severity": "high",
+    "versions": [
+      "3.25.76"
+    ]
+  },
+  "1243379": {
+    "module": "postcss-selector-parser",
+    "severity": "moderate",
+    "versions": [
+      "6.1.4"
+    ]
+  },
+  "1244623": {
+    "module": "minimatch",
+    "severity": "moderate",
+    "versions": [
+      "10.2.6"
+    ]
+  },
+  "1251034": {
+    "module": "minimatch",
+    "severity": "moderate",
+    "versions": [
+      "10.2.6"
+    ]
+  },
+  "1251594": {
+    "module": "glob",
+    "severity": "moderate",
+    "versions": [
+      "7.2.3"
+    ]
+  },
+  "1252759": {
+    "module": "unzipper",
+    "severity": "high",
+    "versions": [
+      "0.10.14"
+    ]
+  },
+  "1253089": {
+    "module": "semver",
+    "severity": "moderate",
+    "versions": [
+      "6.3.1"
+    ]
+  }
+}
