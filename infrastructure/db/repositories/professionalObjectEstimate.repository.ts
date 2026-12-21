@@ -17,6 +17,10 @@ import {
   professionalObjectEstimateEntries,
   professionalObjectEstimates,
 } from "@/infrastructure/db/schema";
+import {
+  assertLocalEstimateIncludable,
+  lockProfessionalComposition,
+} from "./professionalLocalEstimateGuard";
 
 export class DuplicateProfessionalObjectEstimateEntryError extends Error {
   constructor() {
@@ -170,6 +174,7 @@ export class DrizzleProfessionalObjectEstimateRepository
   ): Promise<boolean> {
     try {
       return await db.transaction(async (tx) => {
+        await lockProfessionalComposition(tx, organizationId);
         const [objectEstimate] = await tx
           .select({ id: professionalObjectEstimates.id })
           .from(professionalObjectEstimates)
@@ -181,6 +186,9 @@ export class DrizzleProfessionalObjectEstimateRepository
           )
           .for("update");
         if (!objectEstimate) return false;
+        await assertLocalEstimateIncludable(
+          tx, organizationId, objectEstimateId, calculationContextId,
+        );
         const [position] = await tx
           .select({ value: max(professionalObjectEstimateEntries.positionNumber) })
           .from(professionalObjectEstimateEntries)
@@ -224,18 +232,43 @@ export class DrizzleProfessionalObjectEstimateRepository
       costCategory?: ProfessionalObjectEstimateCostCategory;
     },
   ): Promise<boolean> {
-    const [row] = await db
-      .update(professionalObjectEstimateEntries)
-      .set({ ...data, updatedAt: new Date() })
-      .where(
-        and(
-          eq(professionalObjectEstimateEntries.organizationId, organizationId),
-          eq(professionalObjectEstimateEntries.objectEstimateId, objectEstimateId),
-          eq(professionalObjectEstimateEntries.id, entryId),
-        ),
-      )
-      .returning({ id: professionalObjectEstimateEntries.id });
-    return Boolean(row);
+    return db.transaction(async (tx) => {
+      await lockProfessionalComposition(tx, organizationId);
+      const [entry] = await tx
+        .select({
+          calculationContextId: professionalObjectEstimateEntries.calculationContextId,
+          included: professionalObjectEstimateEntries.included,
+        })
+        .from(professionalObjectEstimateEntries)
+        .where(
+          and(
+            eq(professionalObjectEstimateEntries.organizationId, organizationId),
+            eq(professionalObjectEstimateEntries.objectEstimateId, objectEstimateId),
+            eq(professionalObjectEstimateEntries.id, entryId),
+          ),
+        )
+        .for("update");
+      if (!entry) return false;
+      // Only a transition to included can introduce a duplicate; existing
+      // conflicting data is left untouched and stays detectable.
+      if (data.included === true && !entry.included) {
+        await assertLocalEstimateIncludable(
+          tx, organizationId, objectEstimateId, entry.calculationContextId,
+        );
+      }
+      const [row] = await tx
+        .update(professionalObjectEstimateEntries)
+        .set({ ...data, updatedAt: new Date() })
+        .where(
+          and(
+            eq(professionalObjectEstimateEntries.organizationId, organizationId),
+            eq(professionalObjectEstimateEntries.objectEstimateId, objectEstimateId),
+            eq(professionalObjectEstimateEntries.id, entryId),
+          ),
+        )
+        .returning({ id: professionalObjectEstimateEntries.id });
+      return Boolean(row);
+    });
   }
 
   private async listEntries(

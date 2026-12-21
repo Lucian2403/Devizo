@@ -7,6 +7,7 @@ import {
   ProfessionalVatError, ProfessionalVatService, VAT_2026_LEGAL, vatSourceReferences,
   type VatDecisionInput, type VatEstimateContext,
 } from "../domain/professional-estimates/professional-vat.service";
+import { fingerprintCalculation } from "../domain/professional-estimates/calculation-fingerprint";
 import type {
   ProfessionalVatRepository, SaveVatDecisionInput, VatDecisionRecord,
 } from "../domain/professional-estimates/professional-vat.repository";
@@ -53,7 +54,7 @@ assert.equal(calculateStandardVat2026({
 const ORG = "10000000-0000-4000-8000-000000000001";
 const ESTIMATE = "20000000-0000-4000-8000-000000000001";
 type SourceEstimate = Parameters<typeof vatSourceReferences>[0];
-function sourceEstimate(localIds: string[], subtotal = "1150"): SourceEstimate {
+function sourceEstimate(localIds: string[], fingerprint = fingerprintCalculation(baseResult)): SourceEstimate {
   return {
     entries: [{
       id: "40000000-0000-4000-8000-000000000001",
@@ -63,12 +64,30 @@ function sourceEstimate(localIds: string[], subtotal = "1150"): SourceEstimate {
       objectEstimate: {
         entries: localIds.map((calculationContextId) => ({
           calculationContextId, costCategory: "construction_works", included: true,
-          localEstimate: { subtotal },
+          localEstimate: { subtotal: "1150", calculationFingerprint: fingerprint },
         })),
       },
     }],
   } as unknown as SourceEstimate;
 }
+// Same subtotal, different internal components or rules => different fingerprint.
+const baseResult = {
+  estimateSubtotalBeforeLimitedCostsAndVat: "1150",
+  laborCost: "400", materialCost: "600", overhead: "150",
+  appliedRules: [{ component: "overhead", professionalRuleDefinitionId: "rule-1", ratePercent: "15" }],
+};
+const reshapedResult = {
+  ...baseResult, laborCost: "450", materialCost: "550",
+};
+const otherRuleResult = {
+  ...baseResult,
+  appliedRules: [{ component: "overhead", professionalRuleDefinitionId: "rule-2", ratePercent: "15" }],
+};
+assert.equal(reshapedResult.estimateSubtotalBeforeLimitedCostsAndVat,
+  baseResult.estimateSubtotalBeforeLimitedCostsAndVat);
+assert.equal(fingerprintCalculation(baseResult), fingerprintCalculation(structuredClone(baseResult)));
+assert.notEqual(fingerprintCalculation(baseResult), fingerprintCalculation(reshapedResult));
+assert.notEqual(fingerprintCalculation(baseResult), fingerprintCalculation(otherRuleResult));
 const reserveDecision = {
   id: "60000000-0000-4000-8000-000000000001",
   updatedAt: new Date("2026-12-09T10:00:00Z"),
@@ -159,7 +178,10 @@ async function main() {
     "identical sources in another order keep the VAT decision valid");
   for (const [label, sources] of [
     ["replaced local estimate", vatSourceReferences(sourceEstimate(["local-a", "local-c"]), decisions)],
-    ["local amounts shifted", vatSourceReferences(sourceEstimate(["local-a", "local-b"], "1151"), decisions)],
+    ["local components shifted with unchanged subtotal", vatSourceReferences(
+      sourceEstimate(["local-a", "local-b"], fingerprintCalculation(reshapedResult)), decisions)],
+    ["local applied rule replaced with unchanged subtotal", vatSourceReferences(
+      sourceEstimate(["local-a", "local-b"], fingerprintCalculation(otherRuleResult)), decisions)],
     ["reserve decision updated", vatSourceReferences(sourceEstimate(["local-a", "local-b"]), {
       ...decisions,
       generalReserve: { ...reserveDecision, updatedAt: new Date("2026-12-10T10:00:00Z") },

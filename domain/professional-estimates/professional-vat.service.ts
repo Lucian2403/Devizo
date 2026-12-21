@@ -50,7 +50,7 @@ export function vatSourceReferences(
       if (!local.included) continue;
       references.push(
         `local:${entry.objectEstimateId}:${local.calculationContextId}:` +
-          `${local.costCategory}:${local.localEstimate?.subtotal ?? ""}`,
+          `${local.costCategory}:${local.localEstimate?.calculationFingerprint ?? ""}`,
       );
     }
   }

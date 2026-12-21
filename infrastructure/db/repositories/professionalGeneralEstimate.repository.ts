@@ -12,6 +12,10 @@ import {
   professionalGeneralEstimateEntries,
   professionalGeneralEstimates,
 } from "@/infrastructure/db/schema";
+import {
+  assertObjectEstimateIncludable,
+  lockProfessionalComposition,
+} from "./professionalLocalEstimateGuard";
 
 export class DuplicateProfessionalGeneralEstimateEntryError extends Error {
   constructor() {
@@ -116,6 +120,7 @@ export class DrizzleProfessionalGeneralEstimateRepository
   ): Promise<boolean> {
     try {
       return await db.transaction(async (tx) => {
+        await lockProfessionalComposition(tx, organizationId);
         const [generalEstimate] = await tx
           .select({ id: professionalGeneralEstimates.id })
           .from(professionalGeneralEstimates)
@@ -127,6 +132,9 @@ export class DrizzleProfessionalGeneralEstimateRepository
           )
           .for("update");
         if (!generalEstimate) return false;
+        await assertObjectEstimateIncludable(
+          tx, organizationId, generalEstimateId, objectEstimateId, null,
+        );
         const [position] = await tx
           .select({
             value: max(
@@ -182,6 +190,7 @@ export class DrizzleProfessionalGeneralEstimateRepository
     data: { included?: boolean; chapterNumber?: number },
   ): Promise<boolean> {
     return db.transaction(async (tx) => {
+      await lockProfessionalComposition(tx, organizationId);
       const [estimate] = await tx
         .select({ id: professionalGeneralEstimates.id })
         .from(professionalGeneralEstimates)
@@ -197,6 +206,8 @@ export class DrizzleProfessionalGeneralEstimateRepository
         .select({
           id: professionalGeneralEstimateEntries.id,
           chapterNumber: professionalGeneralEstimateEntries.chapterNumber,
+          objectEstimateId: professionalGeneralEstimateEntries.objectEstimateId,
+          included: professionalGeneralEstimateEntries.included,
         })
         .from(professionalGeneralEstimateEntries)
         .where(
@@ -214,6 +225,13 @@ export class DrizzleProfessionalGeneralEstimateRepository
         )
         .for("update");
       if (!entry) return false;
+      // Only a transition to included can introduce a duplicate; existing
+      // conflicting data is left untouched and stays detectable.
+      if (data.included === true && !entry.included) {
+        await assertObjectEstimateIncludable(
+          tx, organizationId, generalEstimateId, entry.objectEstimateId, entry.id,
+        );
+      }
 
       let chapterPositionNumber: number | undefined;
       if (
