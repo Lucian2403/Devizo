@@ -1,36 +1,23 @@
-# PR39-only security verification. Retain until permanent CI has equivalent coverage.
-name: PR39 December security patch verification
+name: CI
+
 on:
+  pull_request:
   push:
-    branches:
-      - chore/security-nextjs-pr39
+    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  patch-and-verify:
+  verify:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: pgvector/pgvector:pg16
-        env:
-          POSTGRES_USER: devizo_ci
-          POSTGRES_PASSWORD: local_ci_only
-          POSTGRES_DB: devizo_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U devizo_ci -d devizo_ci"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
     env:
       NEXT_PUBLIC_SITE_URL: http://localhost:4000
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
       SUPABASE_SECRET_KEY: sb_secret_ci_placeholder
-      DATABASE_URL: postgres://ci_placeholder:local_test_only@127.0.0.1:5432/not_a_real_app_database
-      DATABASE_TEST_URL: postgres://devizo_ci:local_ci_only@127.0.0.1:5432/devizo_ci
-      CONFIRM_DISPOSABLE_DATABASE: "yes"
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/not_a_real_app_database
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
@@ -41,32 +28,25 @@ jobs:
         with:
           node-version: "22"
           cache: pnpm
-      - name: Frozen dependency install
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - name: Record runtime and patched package versions
         run: |
           node --version
           pnpm exec next --version
           pnpm why sharp postcss cross-spawn js-yaml
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Lint (required)
-        run: pnpm lint
-      - name: Production build
-        run: pnpm build
-      - name: Professional, normative, UI, AI, offers and PDF regressions
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - name: Database safety, professional, normative, UI, AI, offers, PDF and terminology regressions
         run: |
+          pnpm test:db-safety
           pnpm test:professional
           pnpm test:normative
           pnpm test:ui
           pnpm test:ai
           pnpm test:quotes
           pnpm test:pdf
-      - name: Terminology regression (known pre-existing scope failure, visible)
-        continue-on-error: true
-        run: pnpm test:terminology
-      - name: Disposable PostgreSQL integration
-        run: pnpm test:normative:db
+          pnpm test:terminology
       - name: Capture dependency audit JSON
         run: |
           # pnpm exits 1 for findings. A malformed/unavailable audit remains a failure.
@@ -77,7 +57,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: pr39-pnpm-audit-${{ github.sha }}
+          name: pnpm-audit-${{ github.sha }}
           path: pnpm-audit.json
           if-no-files-found: error
           retention-days: 30

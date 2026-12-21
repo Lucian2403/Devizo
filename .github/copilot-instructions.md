@@ -49,7 +49,7 @@
 
 - Preserve organization (tenant) isolation, authorization checks and historical data integrity.
 - Derive the organization from the authenticated session. Scope every query and mutation by it, never trust a client-supplied organization identifier, and keep RLS policies in step with schema changes.
-- Never execute migrations against an unverified production database.
+- Never execute migrations against an unverified production database. Database commands (`db:migrate`, `db:policies`, `db:push`, seeds) fail closed through `infrastructure/db/safety.ts`; remote or production targets require `CONFIRM_DATABASE_OPERATION=<host>/<database>` with explicit owner authorization.
 - Test database changes using isolated environments.
 - Never execute destructive Git or database commands without explicit authorization.
 - Never expose credentials, secrets or sensitive customer data.
@@ -67,6 +67,17 @@
 - Do not delegate work to additional agents without explicit approval.
 - Select the model in proportion to the task: the default model for routine, well-specified work; a stronger model only for high-risk or ambiguous work (calculation kernels, fiscal/normative rules, migrations, tenant isolation, security review).
 - Recommend escalation to a stronger model only when the complexity or risk justifies it.
+
+## Execution Limits
+
+- Implement exactly what is requested; nothing more.
+- Do not perform repository-wide audits or exploratory investigations. Read only files directly relevant to the task.
+- Do not revisit previously approved architectural decisions or introduce speculative improvements.
+- Do not launch additional agents.
+- Target a maximum of 20 minutes of active work. If the task cannot be completed within that budget, stop at a safe checkpoint and report the remaining work.
+- Limit unsuccessful repair attempts to two per issue; if the issue persists, stop and report the blocker.
+- Do not repeatedly execute successful tests unless later changes invalidate their results.
+- Stop immediately once the acceptance criteria are satisfied.
 
 ## Reporting
 

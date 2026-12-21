@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "fs";
 import { join } from "path";
 import postgres from "postgres";
 import { config } from "dotenv";
+import { assertDatabaseTargetAuthorized } from "./safety";
 
 config({ path: ".env.local" });
 
@@ -12,12 +13,12 @@ config({ path: ".env.local" });
  */
 async function run() {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  assertDatabaseTargetAuthorized(url, "db:policies");
 
   const dir = join(process.cwd(), "infrastructure/db/policies");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 
-  const client = postgres(url, { max: 1 });
+  const client = postgres(url!, { max: 1 });
   for (const file of files) {
     const sql = readFileSync(join(dir, file), "utf8");
     await client.unsafe(sql);
