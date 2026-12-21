@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SITE_URL: http://localhost:4000
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      SUPABASE_SECRET_KEY: sb_secret_ci_placeholder
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/not_a_real_app_database
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Record runtime and patched package versions
+        run: |
+          node --version
+          pnpm exec next --version
+          pnpm why sharp postcss cross-spawn js-yaml
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+      - name: Database safety, professional, normative, UI, AI, offers, PDF and terminology regressions
+        run: |
+          pnpm test:db-safety
+          pnpm test:professional
+          pnpm test:normative
+          pnpm test:ui
+          pnpm test:ai
+          pnpm test:quotes
+          pnpm test:pdf
+          pnpm test:terminology
+      - name: Capture dependency audit JSON
+        run: |
+          # pnpm exits 1 for findings. A malformed/unavailable audit remains a failure.
+          pnpm audit --json > pnpm-audit.json || test "$?" -eq 1
+      - name: Enforce reviewed audit baseline
+        run: node scripts/check-pr39-audit.mjs
+      - name: Archive full dependency audit
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pnpm-audit-${{ github.sha }}
+          path: pnpm-audit.json
+          if-no-files-found: error
+          retention-days: 30

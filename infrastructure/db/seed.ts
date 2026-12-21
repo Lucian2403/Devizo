@@ -13,7 +13,9 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { asc } from "drizzle-orm";
 import * as schema from "./schema";
+import { assertDatabaseTargetAuthorized } from "./safety";
 
+assertDatabaseTargetAuthorized(process.env.DATABASE_URL, "db:seed");
 const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
 const db = drizzle(client, { schema });
 

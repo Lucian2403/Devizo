@@ -15,7 +15,9 @@ import { asc, eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { computeTotals } from "../../domain/quotes/pricing";
 import type { SupportedUnit } from "../../domain/shared/types";
+import { assertDatabaseTargetAuthorized } from "./safety";
 
+assertDatabaseTargetAuthorized(process.env.DATABASE_URL, "seed-quotes");
 const client = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 });
 const db = drizzle(client, { schema });
 
