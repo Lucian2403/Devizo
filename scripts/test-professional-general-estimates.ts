@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   calculateProfessionalGeneralEstimate,
   ProfessionalGeneralEstimateAggregationError,
@@ -476,7 +477,94 @@ await assert.rejects(
 assert.equal(PROFESSIONAL_GENERAL_ESTIMATE_CHAPTERS.length, 12);
 }
 
+function withLocalEstimates(
+  view: ProfessionalObjectEstimateView,
+  localIds: string[],
+): ProfessionalObjectEstimateView {
+  return {
+    ...view,
+    entries: localIds.map((calculationContextId, index) => ({
+      id: `70000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      calculationContextId,
+      positionNumber: index + 1,
+      costCategory: "construction_works",
+      included: true,
+      localEstimate: null,
+      eligibilityError: null,
+    })) as ProfessionalObjectEstimateView["entries"],
+  };
+}
+
+async function runDuplicateLocalEstimateTests() {
+  const shared = "80000000-0000-4000-8000-000000000001";
+  const other = "80000000-0000-4000-8000-000000000002";
+  const third = "80000000-0000-4000-8000-000000000003";
+  const kernelEntry = {
+    chapterNumber: 2, constructionWorks: "10", installationWorks: "0",
+    equipmentFurnitureInventory: "0", otherCosts: "0", currency: "MDL" as const,
+  };
+  assert.throws(
+    () => calculateProfessionalGeneralEstimate([
+      { ...kernelEntry, objectEstimateId: ids.sourceA, localEstimateIds: [shared] },
+      { ...kernelEntry, objectEstimateId: ids.sourceB, localEstimateIds: [other, shared] },
+    ]),
+    ProfessionalGeneralEstimateAggregationError,
+    "the kernel rejects a local estimate reached through two object estimates",
+  );
+
+  const { service, entries, sources } = makeFixture();
+  sources.set(ids.sourceA, withLocalEstimates(source(ids.sourceA), [shared]));
+  sources.set(ids.sourceB, withLocalEstimates(source(ids.sourceB), [other, shared]));
+  sources.set(ids.sourceC, withLocalEstimates(source(ids.sourceC), [third]));
+  await service.addEntry(ids.organization, ids.general, ids.sourceA, 2);
+  await assert.rejects(
+    service.addEntry(ids.organization, ids.general, ids.sourceB, 3),
+    /deja inclus/,
+    "adding an object estimate that repeats a local estimate is rejected server-side",
+  );
+  assert.equal(entries.length, 1, "a rejected duplicate is not persisted");
+  await service.addEntry(ids.organization, ids.general, ids.sourceC, 3);
+  const entryC = entries.find((entry) => entry.objectEstimateId === ids.sourceC)!;
+  await service.updateEntry(ids.organization, ids.general, entryC.id, { included: false });
+  sources.set(ids.sourceC, withLocalEstimates(source(ids.sourceC), [third, shared]));
+  await assert.rejects(
+    service.updateEntry(ids.organization, ids.general, entryC.id, { included: true }),
+    /deja inclus/,
+    "re-including an entry that now repeats a local estimate is rejected",
+  );
+  assert.equal(entryC.included, false);
+
+  // Legacy conflict written before this validation existed: detected, not hidden.
+  entryC.included = true;
+  const detail = await service.get(ids.organization, ids.general);
+  assert.equal(detail.complete, false);
+  assert.equal(detail.totals, null);
+  assert.match(detail.aggregationError ?? "", /mai multe ori/);
+  assert.equal(entries.length, 2, "conflicting entries are not deleted");
+  assert.ok(entries.every((entry) => entry.included), "conflicting entries are not modified");
+  await service.updateEntry(ids.organization, ids.general, entryC.id, { included: false });
+  const resolved = await service.get(ids.organization, ids.general);
+  assert.equal(resolved.complete, true, "excluding one side resolves the conflict");
+  assert.equal(resolved.aggregationError, null);
+}
+
+// Every consumer derives amounts from the single chain loader.
+for (const file of [
+  "server/professionalVatContext.ts",
+  "server/professionalForm9Draft.ts",
+  "app/(app)/professional-estimates/general-estimates/[generalEstimateId]/page.tsx",
+]) {
+  const text = readFileSync(file, "utf8");
+  assert.match(text, /loadProfessionalGeneralEstimateChain\(/, file);
+  assert.doesNotMatch(
+    text,
+    /getProfessional(GeneralEstimate|TemporaryWorks|WinterConditions|GeneralReserve)Service\(/,
+    `${file} must not rebuild the aggregation chain`,
+  );
+}
+
 runServiceTests()
+  .then(runDuplicateLocalEstimateTests)
   .then(() => console.log("Professional general estimate domain tests passed."))
   .catch((error: unknown) => {
     console.error(error);

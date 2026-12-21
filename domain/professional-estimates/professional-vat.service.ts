@@ -13,6 +13,7 @@ import type {
   VatPayerStatus,
   VatPriceBasis,
 } from "./professional-vat.repository";
+import type { ProfessionalGeneralEstimateView } from "./professional-general-estimate.service";
 
 export const VAT_2026_LEGAL = {
   version: "MD-VAT-2026-CF96-CP-L0101",
@@ -26,6 +27,39 @@ export interface VatEstimateContext {
   valuationDate: string;
   currency: string;
   withReserve: (VatAmounts & { total: string }) | null;
+  /** Identities and provenance of every source behind `withReserve`; see vatSourceReferences. */
+  sources: readonly string[];
+}
+
+type VatDecisionProvenance = { id: string; updatedAt: Date } | null;
+
+/**
+ * Included general-estimate entries, the local estimates reached through them
+ * and the decisions (temporary works, winter, reserve) that shaped the amounts.
+ * Any change here invalidates a VAT decision, even when totals are unchanged.
+ */
+export function vatSourceReferences(
+  estimate: Pick<ProfessionalGeneralEstimateView, "entries">,
+  decisions: Record<"temporaryWorks" | "winterConditions" | "generalReserve", VatDecisionProvenance>,
+): string[] {
+  const references: string[] = [];
+  for (const entry of estimate.entries) {
+    if (!entry.included) continue;
+    references.push(`general:${entry.id}:${entry.objectEstimateId}:${entry.chapterNumber}`);
+    for (const local of entry.objectEstimate?.entries ?? []) {
+      if (!local.included) continue;
+      references.push(
+        `local:${entry.objectEstimateId}:${local.calculationContextId}:` +
+          `${local.costCategory}:${local.localEstimate?.subtotal ?? ""}`,
+      );
+    }
+  }
+  for (const [kind, decision] of Object.entries(decisions)) {
+    references.push(
+      `decision:${kind}:${decision ? `${decision.id}:${decision.updatedAt.toISOString()}` : ""}`,
+    );
+  }
+  return references.sort();
 }
 
 export interface VatDecisionInput {
@@ -68,13 +102,14 @@ const modes: VatDecisionMode[] = [
 const payerStatuses: VatPayerStatus[] = ["registered", "not_registered", "unverified"];
 const priceBases: VatPriceBasis[] = ["net_confirmed", "vat_included", "mixed_or_unknown"];
 
-/** Exact source-state reference; any amended chapter, reserve or date invalidates the decision. */
+/** Exact source-state reference; any amended chapter, reserve, date or source invalidates the decision. */
 export function vatSourceSignature(context: VatEstimateContext): string {
   if (!context.withReserve) return "";
   return JSON.stringify([
     context.valuationDate, context.currency,
     ...VAT_COST_COLUMNS.map((key) => context.withReserve![key]),
     context.withReserve.total,
+    context.sources,
   ]);
 }
 

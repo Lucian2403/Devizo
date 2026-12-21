@@ -13,13 +13,10 @@ import {
 } from "@/domain/professional-estimates/professional-general-estimate.service";
 import { requireCurrentOrg } from "@/lib/auth/current-org";
 import {
-  getProfessionalGeneralEstimateService,
-  getProfessionalTemporaryWorksService,
-  getProfessionalWinterConditionsService,
-  getProfessionalGeneralReserveService,
   getProfessionalSdncService,
   getProfessionalVatService,
 } from "@/server/container";
+import { loadProfessionalGeneralEstimateChain } from "@/server/professionalGeneralEstimateChain";
 import {
   addProfessionalGeneralEstimateEntry,
   updateProfessionalGeneralEstimateEntry,
@@ -62,50 +59,24 @@ export default async function ProfessionalGeneralEstimateDetailPage({
 }) {
   const { generalEstimateId } = await params;
   const { org } = await requireCurrentOrg();
-  let estimate;
+  let chain;
   try {
-    estimate = await getProfessionalGeneralEstimateService().get(
-      org.id,
-      generalEstimateId,
-    );
+    chain = await loadProfessionalGeneralEstimateChain(org.id, generalEstimateId);
   } catch (error) {
     if (error instanceof ProfessionalGeneralEstimateNotFoundError) notFound();
     throw error;
   }
-  const temporaryWorks = await getProfessionalTemporaryWorksService().getView(
-    org.id,
-    {
-      id: estimate.id,
-      valuationDate: estimate.valuationDate,
-      currency: estimate.currency,
-      complete: estimate.complete,
-      totals: estimate.totals,
-    },
-  );
-  const winterConditions = await getProfessionalWinterConditionsService().getView(
-    org.id,
-    {
-      id: estimate.id,
-      valuationDate: estimate.valuationDate,
-      currency: estimate.currency,
-      complete: estimate.complete,
-      totals: estimate.totals,
-    },
-    temporaryWorks,
-  );
-  const generalReserve = await getProfessionalGeneralReserveService().getView(
-    org.id, estimate.id, estimate.valuationDate,
-    winterConditions.complete ? winterConditions.adjustedTotals : null,
-  );
+  const {
+    estimate,
+    temporary: temporaryWorks,
+    winter: winterConditions,
+    reserve: generalReserve,
+    vatContext,
+  } = chain;
   const sdnc = await getProfessionalSdncService().getView(
     org.id, estimate.id, estimate.valuationDate, generalReserve.ready,
   );
-  const vat = await getProfessionalVatService().getView(org.id, estimate.id, {
-    valuationDate: estimate.valuationDate,
-    currency: estimate.currency,
-    withReserve: generalReserve.ready && generalReserve.result
-      ? generalReserve.result.withReserve : null,
-  });
+  const vat = await getProfessionalVatService().getView(org.id, estimate.id, vatContext);
   const selectedWinterRule = winterConditions.decision?.ruleDefinitionId
     ? winterConditions.installedRules.find(
         (rule) => rule.id === winterConditions.decision?.ruleDefinitionId,
