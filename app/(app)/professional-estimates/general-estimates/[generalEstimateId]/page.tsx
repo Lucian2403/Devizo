@@ -42,6 +42,7 @@ import { SdncForm } from "../sdnc-form";
 import { SDNC_2026_LEGAL } from "@/domain/professional-estimates/professional-sdnc.service";
 import { VAT_2026_LEGAL } from "@/domain/professional-estimates/professional-vat.service";
 import { saveVatDecision } from "../vat-actions";
+import { ProjectContextLink } from "../../project-context-link";
 import { VatForm } from "../vat-form";
 
 const columns = [
@@ -112,6 +113,7 @@ export default async function ProfessionalGeneralEstimateDetailPage({
         <Button asChild variant="ghost" size="sm">
           <Link href="/professional-estimates/general-estimates">← Înapoi la devizele generale</Link>
         </Button>
+        <ProjectContextLink projectId={estimate.projectId} />
         <h1 className="text-2xl font-semibold text-heading">
           Deviz general: {estimate.name}
         </h1>

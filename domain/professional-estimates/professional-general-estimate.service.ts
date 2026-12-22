@@ -55,6 +55,8 @@ export interface ProfessionalGeneralEstimateView {
   valuationDate: string;
   currency: SupportedCurrency;
   notes: string | null;
+  /** Project shared by every linked object estimate; null until one is linked or for legacy unassigned objects. */
+  projectId: string | null;
   entries: ProfessionalGeneralEstimateEntryView[];
   candidates: Array<
     ProfessionalObjectEstimateListItem & {
@@ -73,6 +75,7 @@ export interface ProfessionalGeneralEstimateListItem {
   name: string;
   valuationDate: string;
   currency: SupportedCurrency;
+  projectId: string | null;
   includedCount: number;
   complete: boolean;
   subtotal: string | null;
@@ -144,6 +147,7 @@ export class ProfessionalGeneralEstimateService {
           name: estimate.name,
           valuationDate: estimate.valuationDate,
           currency: estimate.currency,
+          projectId: evaluated.projectId,
           includedCount: evaluated.includedCount,
           complete: evaluated.complete,
           subtotal: evaluated.totals?.totals.total ?? null,
@@ -175,6 +179,7 @@ export class ProfessionalGeneralEstimateService {
       valuationDate: row.estimate.valuationDate,
       currency: row.estimate.currency,
       notes: row.estimate.notes,
+      projectId: evaluated.projectId,
       entries: evaluated.entries,
       candidates: objectEstimates.map((candidate) => ({
         ...candidate,
@@ -184,6 +189,8 @@ export class ProfessionalGeneralEstimateService {
           candidate.currency,
           row.estimate.valuationDate,
           row.estimate.currency,
+          candidate.projectId,
+          evaluated.hasEntries ? evaluated.projectId : undefined,
         ),
       })),
       complete: evaluated.complete,
@@ -359,7 +366,10 @@ export class ProfessionalGeneralEstimateService {
       }
     }
     if (!complete) totals = null;
+    const anchor = viewEntries.find((entry) => entry.objectEstimate);
     return {
+      projectId: anchor?.objectEstimate?.projectId ?? null,
+      hasEntries: Boolean(anchor),
       entries: viewEntries,
       complete,
       totals,
@@ -390,8 +400,15 @@ export class ProfessionalGeneralEstimateService {
     sourceCurrency: string,
     generalDate: string,
     generalCurrency: string,
+    sourceProjectId?: string | null,
+    generalProjectId?: string | null,
   ): string | null {
     const errors: string[] = [];
+    // A general estimate groups object estimates of one project (or of legacy
+    // objects that have no project). undefined means no project is established yet.
+    if (generalProjectId !== undefined && (sourceProjectId ?? null) !== generalProjectId) {
+      errors.push("Devizul pe obiect aparține altui proiect decât devizul general.");
+    }
     if (sourceDate !== generalDate) {
       errors.push("Data evaluării diferă de devizul general.");
     }
@@ -410,6 +427,8 @@ export class ProfessionalGeneralEstimateService {
       objectEstimate.currency,
       estimate.valuationDate,
       estimate.currency,
+      objectEstimate.projectId,
+      estimate.entries.length > 0 ? estimate.projectId : undefined,
     );
     if (error) throw new ProfessionalGeneralEstimateValidationError(error);
   }

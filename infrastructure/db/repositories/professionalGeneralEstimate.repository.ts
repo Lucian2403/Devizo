@@ -14,6 +14,7 @@ import {
 } from "@/infrastructure/db/schema";
 import {
   assertObjectEstimateIncludable,
+  assertSameProject,
   lockProfessionalComposition,
 } from "./professionalLocalEstimateGuard";
 
@@ -132,6 +133,7 @@ export class DrizzleProfessionalGeneralEstimateRepository
           )
           .for("update");
         if (!generalEstimate) return false;
+        await assertSameProject(tx, organizationId, generalEstimateId, objectEstimateId);
         await assertObjectEstimateIncludable(
           tx, organizationId, generalEstimateId, objectEstimateId, null,
         );

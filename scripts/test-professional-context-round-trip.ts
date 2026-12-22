@@ -40,7 +40,7 @@ async function testProfessionalContextRoundTrip(): Promise<void> {
       estimatePerspective: "investor", workKind: "construction",
     },
     constructionObject: {
-      id: objectId, name: "Object fixture", code: null, address: null, description: null,
+      id: objectId, projectId: null, name: "Object fixture", code: null, address: null, description: null,
     },
     workQuantityList: {
       id: "quantity-list", name: "List", revision: 1,
@@ -136,6 +136,7 @@ async function testProfessionalContextRoundTrip(): Promise<void> {
       return true;
     },
     async createProfessionalEstimate() { throw new Error("Unexpected create"); },
+    async createConstructionObject() { throw new Error("Unexpected create"); },
     async createWorkQuantityItem() { throw new Error("Unexpected create"); },
     async updateWorkQuantityItem() { throw new Error("Unexpected update"); },
   };
@@ -227,6 +228,7 @@ async function testProfessionalContextRoundTrip(): Promise<void> {
         valuationDate: "2026-10-15", currency: "MDL", createdAt: now, updatedAt: now,
       },
       constructionObjectName: workspace.constructionObject.name,
+      constructionObjectProjectId: null,
       entries: [{
         id: "object-entry", organizationId: org, objectEstimateId,
         calculationContextId: contextId, positionNumber: 1,

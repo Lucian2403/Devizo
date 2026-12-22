@@ -68,7 +68,11 @@ export class DrizzleProfessionalObjectEstimateRepository
     organizationId: OrganizationId,
   ): Promise<ProfessionalObjectEstimateSummaryRecord[]> {
     const rows = await db
-      .select({ estimate: professionalObjectEstimates, objectName: constructionObjects.name })
+      .select({
+        estimate: professionalObjectEstimates,
+        objectName: constructionObjects.name,
+        objectProjectId: constructionObjects.projectId,
+      })
       .from(professionalObjectEstimates)
       .innerJoin(
         constructionObjects,
@@ -80,9 +84,10 @@ export class DrizzleProfessionalObjectEstimateRepository
       .where(eq(professionalObjectEstimates.organizationId, organizationId))
       .orderBy(professionalObjectEstimates.valuationDate, professionalObjectEstimates.createdAt);
     return Promise.all(
-      rows.map(async ({ estimate, objectName }) => ({
+      rows.map(async ({ estimate, objectName, objectProjectId }) => ({
         estimate: mapEstimate(estimate),
         constructionObjectName: objectName,
+        constructionObjectProjectId: objectProjectId,
         entries: await this.listEntries(organizationId, estimate.id),
       })),
     );
@@ -92,6 +97,7 @@ export class DrizzleProfessionalObjectEstimateRepository
     return db
       .select({
         id: constructionObjects.id,
+        projectId: constructionObjects.projectId,
         name: constructionObjects.name,
         code: constructionObjects.code,
       })
@@ -122,7 +128,11 @@ export class DrizzleProfessionalObjectEstimateRepository
     objectEstimateId: string,
   ): Promise<ProfessionalObjectEstimateWorkspaceRecord | null> {
     const [row] = await db
-      .select({ estimate: professionalObjectEstimates, objectName: constructionObjects.name })
+      .select({
+        estimate: professionalObjectEstimates,
+        objectName: constructionObjects.name,
+        objectProjectId: constructionObjects.projectId,
+      })
       .from(professionalObjectEstimates)
       .innerJoin(
         constructionObjects,
@@ -142,6 +152,7 @@ export class DrizzleProfessionalObjectEstimateRepository
     return {
       estimate: mapEstimate(row.estimate),
       constructionObjectName: row.objectName,
+      constructionObjectProjectId: row.objectProjectId,
       entries: await this.listEntries(organizationId, row.estimate.id),
     };
   }
