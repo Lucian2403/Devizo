@@ -58,6 +58,7 @@ import { ProfessionalVatService } from "@/domain/professional-estimates/professi
 import { DrizzleProfessionalVatRepository } from "@/infrastructure/db/repositories/professionalVat.repository";
 import { ProfessionalEstimateNotFoundError } from "@/domain/professional-estimates/professional-estimate-workspace.service";
 import { getProfessionalEstimateCalculation } from "@/server/professionalEstimateCalculation";
+import { fingerprintCalculation } from "@/domain/professional-estimates/calculation-fingerprint";
 
 /**
  * Wires domain services to their Drizzle adapters in one place,
@@ -153,6 +154,9 @@ export function getProfessionalObjectEstimateService(): ProfessionalObjectEstima
         subtotal:
           calculation.stackResult?.estimateSubtotalBeforeLimitedCostsAndVat ??
           null,
+        calculationFingerprint: calculation.stackResult
+          ? fingerprintCalculation(calculation.stackResult)
+          : null,
         complete: calculation.stackResult !== null,
       };
     },

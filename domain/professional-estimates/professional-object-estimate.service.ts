@@ -41,6 +41,8 @@ export interface LiveLocalEstimateCalculation {
   valuationDate: string;
   currency: SupportedCurrency;
   subtotal: string | null;
+  /** Hash of the full calculation result; changes when any component, rule or source changes. */
+  calculationFingerprint: string | null;
   complete: boolean;
 }
 

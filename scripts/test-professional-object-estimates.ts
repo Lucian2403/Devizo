@@ -253,6 +253,7 @@ function liveCalculation(
     valuationDate: options.valuationDate ?? "2026-10-15",
     currency: options.currency ?? "MDL",
     subtotal: options.amount === undefined ? "10" : options.amount,
+    calculationFingerprint: null,
     complete: options.complete ?? true,
   };
 }

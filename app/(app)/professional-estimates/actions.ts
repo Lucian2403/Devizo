@@ -61,6 +61,7 @@ import {
 import {
   DuplicateProfessionalGeneralEstimateEntryError,
 } from "@/infrastructure/db/repositories/professionalGeneralEstimate.repository";
+import { DuplicateLocalEstimateError } from "@/infrastructure/db/repositories/professionalLocalEstimateGuard";
 
 export type ProfessionalEstimateFormState =
   | { error: string }
@@ -116,7 +117,8 @@ function objectEstimateErrorState(
     error instanceof ProfessionalObjectEstimateValidationError ||
     error instanceof ProfessionalObjectEstimateNotFoundError ||
     error instanceof LocalProfessionalEstimateNotFoundError ||
-    error instanceof DuplicateProfessionalObjectEstimateEntryError
+    error instanceof DuplicateProfessionalObjectEstimateEntryError ||
+    error instanceof DuplicateLocalEstimateError
   ) {
     return { error: error.message };
   }
@@ -130,7 +132,8 @@ function generalEstimateErrorState(
     error instanceof ProfessionalGeneralEstimateValidationError ||
     error instanceof ProfessionalGeneralEstimateNotFoundError ||
     error instanceof ProfessionalGeneralEstimateSourceNotFoundError ||
-    error instanceof DuplicateProfessionalGeneralEstimateEntryError
+    error instanceof DuplicateProfessionalGeneralEstimateEntryError ||
+    error instanceof DuplicateLocalEstimateError
   ) {
     return { error: error.message };
   }

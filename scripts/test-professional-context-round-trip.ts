@@ -16,6 +16,7 @@ import type { ProfessionalRuleDefinitionRecord } from "../domain/professional-es
 import { ProfessionalObjectEstimateService } from "../domain/professional-estimates/professional-object-estimate.service";
 import type { ProfessionalObjectEstimateWorkspaceRecord } from "../domain/professional-estimates/professional-object-estimate.repository";
 import { ProfessionalGeneralEstimateService } from "../domain/professional-estimates/professional-general-estimate.service";
+import { fingerprintCalculation } from "../domain/professional-estimates/calculation-fingerprint";
 import type { ProfessionalGeneralEstimateSummaryRecord } from "../domain/professional-estimates/professional-general-estimate.repository";
 import { ProfessionalTemporaryWorksService } from "../domain/professional-estimates/professional-temporary-works.service";
 import type {
@@ -250,6 +251,9 @@ async function testProfessionalContextRoundTrip(): Promise<void> {
         currency: workspace.context.currency,
         complete: calculation.stackResult !== null,
         subtotal: calculation.stackResult?.estimateSubtotalBeforeLimitedCostsAndVat ?? null,
+        calculationFingerprint: calculation.stackResult
+          ? fingerprintCalculation(calculation.stackResult)
+          : null,
       };
     });
     const generalRow: ProfessionalGeneralEstimateSummaryRecord = {
