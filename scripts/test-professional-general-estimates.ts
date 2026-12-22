@@ -163,6 +163,7 @@ function source(
     date?: string;
     currency?: "MDL" | "EUR";
     amount?: string;
+    projectId?: string | null;
   } = {},
 ): ProfessionalObjectEstimateView {
   const complete = options.complete ?? true;
@@ -179,6 +180,7 @@ function source(
     id,
     constructionObjectId: `50000000-0000-4000-8000-${id.slice(-12)}`,
     constructionObjectName: `Construction ${id.slice(-1)}`,
+    projectId: options.projectId ?? null,
     name: `Object estimate ${id.slice(-1)}`,
     code: null,
     valuationDate: options.date ?? date,
@@ -199,6 +201,7 @@ function sourceListItem(
     id: view.id,
     constructionObjectId: view.constructionObjectId,
     constructionObjectName: view.constructionObjectName,
+    projectId: view.projectId,
     name: view.name,
     valuationDate: view.valuationDate,
     currency: view.currency,
@@ -548,6 +551,40 @@ async function runDuplicateLocalEstimateTests() {
   assert.equal(resolved.aggregationError, null);
 }
 
+async function runCrossProjectTests() {
+  const projectA = "90000000-0000-4000-8000-000000000001";
+  const projectB = "90000000-0000-4000-8000-000000000002";
+  const { service, entries, sources } = makeFixture();
+  sources.set(ids.sourceA, source(ids.sourceA, { projectId: projectA }));
+  sources.set(ids.sourceB, source(ids.sourceB, { projectId: projectB }));
+  sources.set(ids.sourceC, source(ids.sourceC, { projectId: projectA }));
+  const legacy = "30000000-0000-4000-8000-000000000004";
+  sources.set(legacy, source(legacy, { projectId: null }));
+
+  let detail = await service.get(ids.organization, ids.general);
+  assert.equal(detail.projectId, null, "an empty general estimate has no project yet");
+  assert.ok(detail.candidates.every((candidate) => candidate.eligibilityError === null));
+
+  await service.addEntry(ids.organization, ids.general, ids.sourceA, 2);
+  detail = await service.get(ids.organization, ids.general);
+  assert.equal(detail.projectId, projectA, "the project follows the linked object estimates");
+  assert.equal((await service.list(ids.organization))[0]?.projectId, projectA);
+  const byId = new Map(detail.candidates.map((candidate) => [candidate.id, candidate]));
+  assert.equal(byId.get(ids.sourceC)?.eligibilityError, null, "same project is eligible");
+  assert.match(byId.get(ids.sourceB)?.eligibilityError ?? "", /altui proiect/);
+  assert.match(byId.get(legacy)?.eligibilityError ?? "", /altui proiect/, "unassigned objects do not mix with a project");
+
+  for (const rejected of [ids.sourceB, legacy]) {
+    await assert.rejects(
+      service.addEntry(ids.organization, ids.general, rejected, 3),
+      ProfessionalGeneralEstimateValidationError,
+    );
+  }
+  assert.equal(entries.length, 1, "rejected cross-project associations are not persisted");
+  await service.addEntry(ids.organization, ids.general, ids.sourceC, 3);
+  assert.equal(entries.length, 2);
+}
+
 // Every consumer derives amounts from the single chain loader.
 for (const file of [
   "server/professionalVatContext.ts",
@@ -565,6 +602,7 @@ for (const file of [
 
 runServiceTests()
   .then(runDuplicateLocalEstimateTests)
+  .then(runCrossProjectTests)
   .then(() => console.log("Professional general estimate domain tests passed."))
   .catch((error: unknown) => {
     console.error(error);

@@ -13,6 +13,13 @@ export class DuplicateLocalEstimateError extends Error {
   }
 }
 
+export class CrossProjectAssociationError extends Error {
+  constructor() {
+    super("Devizul pe obiect aparține altui proiect decât devizul general.");
+    this.name = "CrossProjectAssociationError";
+  }
+}
+
 /**
  * Serializes every mutation that can change which local estimates a general
  * estimate includes. Transaction-scoped: released on commit or rollback. Take
@@ -25,6 +32,35 @@ export async function lockProfessionalComposition(
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`professional-composition:${organizationId}`}, 0))`,
   );
+}
+
+/** A general estimate groups object estimates of one project; legacy objects without a project group together. */
+export async function assertSameProject(
+  tx: Transaction,
+  organizationId: string,
+  generalEstimateId: string,
+  objectEstimateId: string,
+): Promise<void> {
+  const conflicts = await tx.execute(sql`
+    select 1
+    from professional_object_estimates candidate
+    join construction_objects candidate_object
+      on candidate_object.id = candidate.construction_object_id
+     and candidate_object.organization_id = candidate.organization_id
+    join professional_general_estimate_entries linked
+      on linked.organization_id = candidate.organization_id
+     and linked.general_estimate_id = ${generalEstimateId}::uuid
+    join professional_object_estimates existing
+      on existing.id = linked.object_estimate_id
+     and existing.organization_id = linked.organization_id
+    join construction_objects existing_object
+      on existing_object.id = existing.construction_object_id
+     and existing_object.organization_id = existing.organization_id
+    where candidate.organization_id = ${organizationId}::uuid
+      and candidate.id = ${objectEstimateId}::uuid
+      and existing_object.project_id is distinct from candidate_object.project_id
+    limit 1`);
+  if (conflicts.length > 0) throw new CrossProjectAssociationError();
 }
 
 /** Including `objectEstimateId` in the general estimate must not repeat a local estimate. */

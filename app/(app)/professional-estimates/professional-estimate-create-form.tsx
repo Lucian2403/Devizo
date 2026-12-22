@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { SupportedCurrency } from "@/domain/shared/types";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,13 +12,22 @@ import type { ProfessionalEstimateFormState } from "./actions";
 export function ProfessionalEstimateCreateForm({
   action,
   currencies,
+  objects = [],
+  projectId,
+  defaultObjectId = "",
 }: {
   action: (
     state: ProfessionalEstimateFormState,
     formData: FormData,
   ) => Promise<ProfessionalEstimateFormState>;
   currencies: readonly SupportedCurrency[];
+  /** Existing construction objects that can receive another local estimate. */
+  objects?: Array<{ id: string; name: string; code: string | null }>;
+  /** Project that owns a newly created construction object. */
+  projectId?: string;
+  defaultObjectId?: string;
 }) {
+  const [objectId, setObjectId] = useState(defaultObjectId);
   const [state, formAction] = useActionState<ProfessionalEstimateFormState, FormData>(
     action,
     null,
@@ -28,14 +37,36 @@ export function ProfessionalEstimateCreateForm({
     <Card>
       <form action={formAction}>
         <CardContent className="space-y-4 pt-6">
+          {projectId && <input type="hidden" name="projectId" value={projectId} />}
           <div className="space-y-2">
             <Label htmlFor="name">Denumirea devizului</Label>
             <Input id="name" name="name" required />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="objectName">Denumirea obiectului</Label>
-            <Input id="objectName" name="objectName" required />
-          </div>
+          {objects.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor="constructionObjectId">Obiect de construcție</Label>
+              <select
+                id="constructionObjectId"
+                name="constructionObjectId"
+                value={objectId}
+                onChange={(event) => setObjectId(event.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Obiect nou</option>
+                {objects.map((object) => (
+                  <option key={object.id} value={object.id}>
+                    {object.code ? `${object.code} · ` : ""}{object.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {!objectId && (
+            <div className="space-y-2">
+              <Label htmlFor="objectName">Denumirea obiectului</Label>
+              <Input id="objectName" name="objectName" required />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="listName">Denumirea listei de cantități</Label>
             <Input id="listName" name="listName" required />
@@ -70,18 +101,22 @@ export function ProfessionalEstimateCreateForm({
               Detalii opționale
             </h2>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="objectCode">Cod obiect</Label>
-                <Input id="objectCode" name="objectCode" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="objectAddress">Adresa obiectului</Label>
-                <Input id="objectAddress" name="objectAddress" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="objectDescription">Descriere / note obiect</Label>
-                <Input id="objectDescription" name="objectDescription" />
-              </div>
+              {!objectId && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="objectCode">Cod obiect</Label>
+                    <Input id="objectCode" name="objectCode" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="objectAddress">Adresa obiectului</Label>
+                    <Input id="objectAddress" name="objectAddress" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="objectDescription">Descriere / note obiect</Label>
+                    <Input id="objectDescription" name="objectDescription" />
+                  </div>
+                </>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="sourceReference">
                   Referința sursei listei de cantități

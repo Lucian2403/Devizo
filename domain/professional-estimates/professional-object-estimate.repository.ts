@@ -36,19 +36,21 @@ export interface ProfessionalObjectEstimateEntryRecord {
 export interface ProfessionalObjectEstimateSummaryRecord {
   estimate: ProfessionalObjectEstimateRecord;
   constructionObjectName: string;
+  constructionObjectProjectId: string | null;
   entries: ProfessionalObjectEstimateEntryRecord[];
 }
 
 export interface ProfessionalObjectEstimateWorkspaceRecord {
   estimate: ProfessionalObjectEstimateRecord;
   constructionObjectName: string;
+  constructionObjectProjectId: string | null;
   entries: ProfessionalObjectEstimateEntryRecord[];
 }
 
 export interface ProfessionalObjectEstimateRepository {
   listConstructionObjects(
     organizationId: OrganizationId,
-  ): Promise<Array<{ id: string; name: string; code: string | null }>>;
+  ): Promise<Array<{ id: string; projectId: string | null; name: string; code: string | null }>>;
   constructionObjectExists(
     organizationId: OrganizationId,
     constructionObjectId: string,

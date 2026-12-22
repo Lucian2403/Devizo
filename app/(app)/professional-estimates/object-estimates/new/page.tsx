@@ -7,10 +7,16 @@ import { getProfessionalObjectEstimateService } from "@/server/container";
 import { createProfessionalObjectEstimate } from "../../actions";
 import { ObjectEstimateCreateForm } from "../object-estimate-forms";
 
-export default async function NewProfessionalObjectEstimatePage() {
+export default async function NewProfessionalObjectEstimatePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string; constructionObjectId?: string }>;
+}) {
   const { org } = await requireCurrentOrg();
-  const objects =
-    await getProfessionalObjectEstimateService().listConstructionObjects(org.id);
+  const { projectId, constructionObjectId } = await searchParams;
+  const objects = (
+    await getProfessionalObjectEstimateService().listConstructionObjects(org.id)
+  ).filter((object) => !projectId || object.projectId === projectId);
   if (objects.length === 0) notFound();
 
   return (
@@ -24,6 +30,7 @@ export default async function NewProfessionalObjectEstimatePage() {
       <ObjectEstimateCreateForm
         action={createProfessionalObjectEstimate}
         objects={objects}
+        defaultObjectId={objects.find((object) => object.id === constructionObjectId)?.id}
         currencies={SUPPORTED_CURRENCIES}
       />
     </main>

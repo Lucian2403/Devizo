@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCurrentOrg } from "@/lib/auth/current-org";
-import { getProjectService } from "@/server/container";
+import {
+  ConstructionObjectAccessError,
+  DuplicateConstructionObjectCodeError,
+} from "@/domain/professional-estimates/professional-estimate-workspace.repository";
+import { ProfessionalEstimateValidationError } from "@/domain/professional-estimates/professional-estimate-workspace.service";
+import { getProfessionalEstimateWorkspaceService, getProjectService } from "@/server/container";
 import { projectSchema } from "@/schemas/domain/project";
 
 export type ProjectFormState = { error: string } | null;
@@ -34,6 +39,33 @@ export async function createProject(
 
   revalidatePath("/projects");
   redirect("/projects");
+}
+
+export async function createConstructionObject(
+  projectId: string,
+  _prev: ProjectFormState,
+  formData: FormData,
+): Promise<ProjectFormState> {
+  const { org } = await requireCurrentOrg();
+  try {
+    await getProfessionalEstimateWorkspaceService().createConstructionObject(org.id, {
+      projectId,
+      name: String(formData.get("name") ?? ""),
+      code: String(formData.get("code") ?? ""),
+      address: String(formData.get("address") ?? ""),
+    });
+  } catch (error) {
+    if (
+      error instanceof ProfessionalEstimateValidationError ||
+      error instanceof ConstructionObjectAccessError ||
+      error instanceof DuplicateConstructionObjectCodeError
+    ) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  revalidatePath(`/projects/${projectId}`);
+  return null;
 }
 
 export async function updateProject(

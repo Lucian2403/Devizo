@@ -55,6 +55,7 @@ class MemoryWorkspaceRepository
     items: WorkQuantityItem[];
   }> = [];
   failAtContextCreation = false;
+  lastCreateData: ValidatedProfessionalEstimateData | null = null;
   readonly identifierCalls = { get: 0, createItem: 0, updateItem: 0 };
 
   async updateCalculationContext(
@@ -87,6 +88,7 @@ class MemoryWorkspaceRepository
         },
         constructionObject: {
           id: entry.object.id,
+          projectId: null,
           name: entry.object.name,
           code: null,
           address: null,
@@ -133,6 +135,7 @@ class MemoryWorkspaceRepository
       },
       constructionObject: {
         id: entry.object.id,
+        projectId: null,
         name: entry.object.name,
         code: null,
         address: null,
@@ -154,6 +157,7 @@ class MemoryWorkspaceRepository
     organizationId: string,
     data: ValidatedProfessionalEstimateData,
   ): Promise<string> {
+    this.lastCreateData = data;
     const objectId = `object-${this.created.length + 1}`;
     const listId = `list-${this.created.length + 1}`;
     const contextId = randomUUID();
@@ -161,7 +165,7 @@ class MemoryWorkspaceRepository
       object: {
         id: objectId,
         organizationId,
-        name: data.objectName,
+        name: data.objectName ?? "",
       },
       list: {
         id: listId,
@@ -190,6 +194,15 @@ class MemoryWorkspaceRepository
     }
     this.created.push(draft);
     return contextId;
+  }
+
+  readonly createdObjects: Array<{ organizationId: string; projectId: string; name: string }> = [];
+  async createConstructionObject(
+    organizationId: string,
+    data: { projectId: string; name: string },
+  ): Promise<string> {
+    this.createdObjects.push({ organizationId, projectId: data.projectId, name: data.name });
+    return randomUUID();
   }
 
   async createWorkQuantityItem(
@@ -468,6 +481,42 @@ for (const [value, expected] of [
   ["999999999999.999999", "999999999999,999999"],
 ]) {
   assert.equal(formatRomanianDecimal(value!), expected);
+}
+
+// Project workflow: existing-object selection and object creation inside a project.
+const projectId = "30000000-0000-4000-8000-000000000001";
+const objectId = "40000000-0000-4000-8000-000000000001";
+await service.createProfessionalEstimate("org-a", {
+  ...estimateData, objectName: undefined, constructionObjectId: objectId, projectId,
+  objectCode: "IGNORED", objectAddress: "IGNORED", objectDescription: "IGNORED",
+});
+assert.equal(repository.lastCreateData?.constructionObjectId, objectId);
+assert.equal(repository.lastCreateData?.projectId, projectId);
+assert.equal(repository.lastCreateData?.objectName, undefined, "an existing object needs no name");
+assert.equal(repository.lastCreateData?.objectCode, undefined, "selecting an object never rewrites its details");
+await service.createProfessionalEstimate("org-a", { ...estimateData, projectId });
+assert.equal(repository.lastCreateData?.projectId, projectId, "a new object is placed in the project");
+for (const invalid of [
+  { ...estimateData, objectName: undefined },
+  { ...estimateData, objectName: "  " },
+  { ...estimateData, projectId: "not-a-uuid" },
+  { ...estimateData, objectName: undefined, constructionObjectId: "not-a-uuid" },
+]) {
+  assert.throws(
+    () => service.createProfessionalEstimate("org-a", invalid),
+    ProfessionalEstimateValidationError,
+  );
+}
+await service.createConstructionObject("org-a", { projectId, name: "  Bloc A  ", code: " " });
+assert.deepEqual(repository.createdObjects.at(-1), { organizationId: "org-a", projectId, name: "Bloc A" });
+for (const invalid of [
+  { projectId, name: " " },
+  { projectId: "not-a-uuid", name: "Bloc B" },
+]) {
+  assert.throws(
+    () => service.createConstructionObject("org-a", invalid),
+    ProfessionalEstimateValidationError,
+  );
 }
 
 await testRepositoryTransaction();

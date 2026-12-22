@@ -7,6 +7,7 @@ import { formatProfessionalResourceMoney } from "@/lib/ui/professional-resource-
 import { ProfessionalObjectEstimateNotFoundError } from "@/domain/professional-estimates/professional-object-estimate.service";
 import { requireCurrentOrg } from "@/lib/auth/current-org";
 import { getProfessionalObjectEstimateService } from "@/server/container";
+import { ProjectContextLink } from "../../project-context-link";
 import {
   addProfessionalObjectEstimateEntry,
   updateProfessionalObjectEstimateEntry,
@@ -51,6 +52,7 @@ export default async function ProfessionalObjectEstimateDetailPage({
         <Button asChild variant="ghost" size="sm">
           <Link href="/professional-estimates/object-estimates">← Înapoi la devizele pe obiect</Link>
         </Button>
+        <ProjectContextLink projectId={estimate.projectId} />
         <h1 className="text-2xl font-semibold text-heading">
           Deviz pe obiect: {estimate.name}
         </h1>

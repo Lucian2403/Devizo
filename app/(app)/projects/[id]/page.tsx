@@ -16,6 +16,7 @@ import { ProjectForm } from "../project-form";
 import { updateProject } from "../actions";
 import { createQuoteForProject } from "@/app/(app)/quotes/actions";
 import { QuoteRowActions } from "./quote-row-actions";
+import { ProjectProfessionalSection } from "../../professional-estimates/project-professional-section";
 
 export default async function EditProjectPage({
   params,
@@ -124,6 +125,8 @@ export default async function EditProjectPage({
           </ul>
         )}
       </section>
+
+      <ProjectProfessionalSection projectId={id} />
 
       <section className="rounded-2xl border bg-card p-5 shadow-sm">
         <h2 className="mb-4 text-lg font-semibold">Editează proiect</h2>

@@ -127,6 +127,7 @@ function localSummary(
     },
     constructionObject: {
       id: options.objectId ?? ids.object,
+      projectId: null,
       name: "Test object",
       code: null,
       address: null,
@@ -190,13 +191,14 @@ function serviceFixture(
   const row: ProfessionalObjectEstimateSummaryRecord = {
     estimate,
     constructionObjectName: "Test object",
+    constructionObjectProjectId: null,
     entries,
   };
   const workspace: ProfessionalObjectEstimateWorkspaceRecord = row;
   const repository: ProfessionalObjectEstimateRepository = {
     async listConstructionObjects(orgId) {
       return orgId === ids.organization
-        ? [{ id: ids.object, name: "Test object", code: null }]
+        ? [{ id: ids.object, projectId: null, name: "Test object", code: null }]
         : [];
     },
     async constructionObjectExists(orgId, constructionObjectId) {

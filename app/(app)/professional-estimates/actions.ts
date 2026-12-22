@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  ConstructionObjectAccessError,
   DuplicateConstructionObjectCodeError,
   DuplicateWorkPositionError,
 } from "@/domain/professional-estimates/professional-estimate-workspace.repository";
@@ -61,7 +62,10 @@ import {
 import {
   DuplicateProfessionalGeneralEstimateEntryError,
 } from "@/infrastructure/db/repositories/professionalGeneralEstimate.repository";
-import { DuplicateLocalEstimateError } from "@/infrastructure/db/repositories/professionalLocalEstimateGuard";
+import {
+  CrossProjectAssociationError,
+  DuplicateLocalEstimateError,
+} from "@/infrastructure/db/repositories/professionalLocalEstimateGuard";
 
 export type ProfessionalEstimateFormState =
   | { error: string }
@@ -133,7 +137,8 @@ function generalEstimateErrorState(
     error instanceof ProfessionalGeneralEstimateNotFoundError ||
     error instanceof ProfessionalGeneralEstimateSourceNotFoundError ||
     error instanceof DuplicateProfessionalGeneralEstimateEntryError ||
-    error instanceof DuplicateLocalEstimateError
+    error instanceof DuplicateLocalEstimateError ||
+    error instanceof CrossProjectAssociationError
   ) {
     return { error: error.message };
   }
@@ -142,6 +147,7 @@ function generalEstimateErrorState(
 function errorState(error: unknown): ProfessionalEstimateFormState {
   if (
     error instanceof ProfessionalEstimateValidationError ||
+    error instanceof ConstructionObjectAccessError ||
     error instanceof DuplicateConstructionObjectCodeError
   ) {
     return { error: error.message };
@@ -164,6 +170,8 @@ export async function createProfessionalEstimate(
     calculationContextId = await service.createProfessionalEstimate(org.id, {
       name: String(formData.get("name") ?? ""),
       objectName: String(formData.get("objectName") ?? ""),
+      constructionObjectId: String(formData.get("constructionObjectId") ?? ""),
+      projectId: String(formData.get("projectId") ?? ""),
       listName: String(formData.get("listName") ?? ""),
       valuationDate: String(formData.get("valuationDate") ?? ""),
       currency,

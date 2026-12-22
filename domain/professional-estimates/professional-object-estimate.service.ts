@@ -60,6 +60,7 @@ export interface ProfessionalObjectEstimateView {
   id: string;
   constructionObjectId: string;
   constructionObjectName: string;
+  projectId: string | null;
   name: string;
   code: string | null;
   valuationDate: string;
@@ -83,6 +84,7 @@ export interface ProfessionalObjectEstimateListItem {
   id: string;
   constructionObjectId: string;
   constructionObjectName: string;
+  projectId: string | null;
   name: string;
   valuationDate: string;
   currency: SupportedCurrency;
@@ -131,12 +133,13 @@ export class ProfessionalObjectEstimateService {
   ): Promise<ProfessionalObjectEstimateListItem[]> {
     const rows = await this.repository.list(organizationId);
     return Promise.all(
-      rows.map(async ({ estimate, constructionObjectName, entries }) => {
+      rows.map(async ({ estimate, constructionObjectName, constructionObjectProjectId, entries }) => {
         const live = await this.evaluateEntries(organizationId, estimate, entries);
         return {
           id: estimate.id,
           constructionObjectId: estimate.constructionObjectId,
           constructionObjectName,
+          projectId: constructionObjectProjectId,
           name: estimate.name,
           valuationDate: estimate.valuationDate,
           currency: estimate.currency,
@@ -186,6 +189,7 @@ export class ProfessionalObjectEstimateService {
       id: row.estimate.id,
       constructionObjectId: row.estimate.constructionObjectId,
       constructionObjectName: row.constructionObjectName,
+      projectId: row.constructionObjectProjectId,
       name: row.estimate.name,
       code: row.estimate.code ?? null,
       valuationDate: row.estimate.valuationDate,

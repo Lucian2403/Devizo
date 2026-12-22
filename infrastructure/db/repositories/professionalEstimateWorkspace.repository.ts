@@ -4,12 +4,14 @@ import type {
   ProfessionalEstimateSummary,
   ProfessionalEstimateWorkspace,
   ProfessionalEstimateWorkspaceRepository,
+  ConstructionObjectData,
   ValidatedProfessionalEstimateData,
   WorkQuantityItem,
   WorkQuantityItemData,
   WorkQuantityItemUpdate,
 } from "@/domain/professional-estimates/professional-estimate-workspace.repository";
 import {
+  ConstructionObjectAccessError,
   DuplicateConstructionObjectCodeError,
   DuplicateWorkPositionError,
 } from "@/domain/professional-estimates/professional-estimate-workspace.repository";
@@ -18,6 +20,7 @@ import type { NormativeCalculationContext } from "@/domain/professional-estimate
 import {
   calculationContexts,
   constructionObjects,
+  projects,
   workQuantityItems,
   workQuantityLists,
 } from "@/infrastructure/db/schema";
@@ -46,6 +49,64 @@ function isUniqueConstraintConflict(error: unknown, constraint: string): boolean
     (postgresError.constraint_name === constraint ||
       postgresError.constraint === constraint)
   );
+}
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** An existing object may only receive estimates in the same organization (and, when given, project). */
+async function selectExistingObject(
+  tx: Transaction,
+  organizationId: OrganizationId,
+  data: Pick<ValidatedProfessionalEstimateData, "constructionObjectId" | "projectId">,
+) {
+  const [object] = await tx
+    .select()
+    .from(constructionObjects)
+    .where(
+      and(
+        eq(constructionObjects.organizationId, organizationId),
+        eq(constructionObjects.id, data.constructionObjectId!),
+      ),
+    );
+  if (!object) {
+    throw new ConstructionObjectAccessError("Obiectul de construcție selectat nu este accesibil.");
+  }
+  if (data.projectId !== undefined && object.projectId !== data.projectId) {
+    throw new ConstructionObjectAccessError("Obiectul de construcție aparține altui proiect.");
+  }
+  return object;
+}
+
+/** A new object may only be placed in a project of the same organization. */
+async function insertNewObject(
+  tx: Transaction,
+  organizationId: OrganizationId,
+  data: Pick<
+    ValidatedProfessionalEstimateData,
+    "projectId" | "objectName" | "objectCode" | "objectAddress" | "objectDescription"
+  >,
+) {
+  if (data.projectId !== undefined) {
+    const [project] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.organizationId, organizationId), eq(projects.id, data.projectId)));
+    if (!project) throw new ConstructionObjectAccessError("Proiectul selectat nu este accesibil.");
+  }
+  if (!data.objectName) throw new Error("A new construction object requires a name.");
+  const [object] = await tx
+    .insert(constructionObjects)
+    .values({
+      organizationId,
+      projectId: data.projectId ?? null,
+      code: data.objectCode ?? null,
+      name: data.objectName,
+      address: data.objectAddress ?? null,
+      description: data.objectDescription ?? null,
+    })
+    .returning();
+  if (!object) throw new Error("Failed to create professional construction object.");
+  return object;
 }
 
 export class DrizzleProfessionalEstimateWorkspaceRepository
@@ -120,6 +181,7 @@ export class DrizzleProfessionalEstimateWorkspaceRepository
       },
       constructionObject: {
         id: object.id,
+        projectId: object.projectId,
         name: object.name,
         code: object.code,
         address: object.address,
@@ -196,6 +258,7 @@ export class DrizzleProfessionalEstimateWorkspaceRepository
       },
       constructionObject: {
         id: row.object.id,
+        projectId: row.object.projectId,
         name: row.object.name,
         code: row.object.code,
         address: row.object.address,
@@ -219,17 +282,9 @@ export class DrizzleProfessionalEstimateWorkspaceRepository
   ): Promise<string> {
     try {
       return await db.transaction(async (tx) => {
-        const [object] = await tx
-          .insert(constructionObjects)
-          .values({
-            organizationId,
-            code: data.objectCode ?? null,
-            name: data.objectName,
-            address: data.objectAddress ?? null,
-            description: data.objectDescription ?? null,
-          })
-          .returning();
-        if (!object) throw new Error("Failed to create professional construction object.");
+        const object = data.constructionObjectId
+          ? await selectExistingObject(tx, organizationId, data)
+          : await insertNewObject(tx, organizationId, data);
 
         const [list] = await tx
           .insert(workQuantityLists)
@@ -265,6 +320,32 @@ export class DrizzleProfessionalEstimateWorkspaceRepository
         isUniqueConstraintConflict(error, "construction_objects_org_code_unique")
       ) {
         throw new DuplicateConstructionObjectCodeError(data.objectCode);
+      }
+      throw error;
+    }
+  }
+
+  async createConstructionObject(
+    organizationId: OrganizationId,
+    data: ConstructionObjectData,
+  ): Promise<string> {
+    try {
+      return await db.transaction(async (tx) => {
+        const object = await insertNewObject(tx, organizationId, {
+          projectId: data.projectId,
+          objectName: data.name,
+          objectCode: data.code,
+          objectAddress: data.address,
+          objectDescription: data.description,
+        });
+        return object.id;
+      });
+    } catch (error) {
+      if (
+        data.code !== undefined &&
+        isUniqueConstraintConflict(error, "construction_objects_org_code_unique")
+      ) {
+        throw new DuplicateConstructionObjectCodeError(data.code);
       }
       throw error;
     }

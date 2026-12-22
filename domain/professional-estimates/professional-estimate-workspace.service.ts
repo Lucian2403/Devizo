@@ -9,6 +9,7 @@ import type {
   ProfessionalEstimateData,
   ProfessionalEstimateSummary,
   ProfessionalEstimateWorkspace,
+  ConstructionObjectData,
   ProfessionalEstimateWorkspaceRepository,
   ValidatedProfessionalEstimateData,
   WorkQuantityItem,
@@ -181,7 +182,18 @@ export class ProfessionalEstimateWorkspaceService {
     data: ProfessionalEstimateData,
   ): Promise<string> {
     const name = requiredText(data.name, "Denumirea devizului");
-    const objectName = requiredText(data.objectName, "Denumirea obiectului");
+    const existingObjectId = optionalText(data.constructionObjectId);
+    const projectId = optionalText(data.projectId);
+    if (existingObjectId && !isWorkspaceUuid(existingObjectId)) {
+      throw new ProfessionalEstimateValidationError("Selectați un obiect de construcție valid.");
+    }
+    if (projectId && !isWorkspaceUuid(projectId)) {
+      throw new ProfessionalEstimateValidationError("Selectați un proiect valid.");
+    }
+    // Selecting an existing object never creates one, so its name is not needed.
+    const objectName = existingObjectId
+      ? undefined
+      : requiredText(data.objectName ?? "", "Denumirea obiectului");
     const listName = requiredText(data.listName, "Denumirea listei de cantități");
     const valuationDate = validateDate(data.valuationDate, "Data evaluării");
     if (!isSupportedCurrency(data.currency)) {
@@ -194,12 +206,14 @@ export class ProfessionalEstimateWorkspaceService {
     const validatedData: ValidatedProfessionalEstimateData = {
       name,
       objectName,
+      constructionObjectId: existingObjectId,
+      projectId,
       listName,
       valuationDate,
       currency: data.currency,
-      objectCode: optionalText(data.objectCode),
-      objectAddress: optionalText(data.objectAddress),
-      objectDescription: optionalText(data.objectDescription),
+      objectCode: existingObjectId ? undefined : optionalText(data.objectCode),
+      objectAddress: existingObjectId ? undefined : optionalText(data.objectAddress),
+      objectDescription: existingObjectId ? undefined : optionalText(data.objectDescription),
       sourceReference: optionalText(data.sourceReference),
       sourceDate,
     };
@@ -207,6 +221,22 @@ export class ProfessionalEstimateWorkspaceService {
       organizationId,
       validatedData,
     );
+  }
+
+  createConstructionObject(
+    organizationId: OrganizationId,
+    data: ConstructionObjectData,
+  ): Promise<string> {
+    if (!isWorkspaceUuid(data.projectId)) {
+      throw new ProfessionalEstimateValidationError("Selectați un proiect valid.");
+    }
+    return this.repository.createConstructionObject(organizationId, {
+      projectId: data.projectId,
+      name: requiredText(data.name, "Denumirea obiectului"),
+      code: optionalText(data.code),
+      address: optionalText(data.address),
+      description: optionalText(data.description),
+    });
   }
 
   async createWorkQuantityItem(

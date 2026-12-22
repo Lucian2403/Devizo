@@ -13,6 +13,7 @@ import type { ProfessionalObjectEstimateFormState } from "../actions";
 export function ObjectEstimateCreateForm({
   action,
   objects,
+  defaultObjectId = "",
   currencies,
 }: {
   action: (
@@ -20,6 +21,7 @@ export function ObjectEstimateCreateForm({
     formData: FormData,
   ) => Promise<ProfessionalObjectEstimateFormState>;
   objects: Array<{ id: string; name: string; code: string | null }>;
+  defaultObjectId?: string;
   currencies: readonly SupportedCurrency[];
 }) {
   const [state, formAction] = useActionState<ProfessionalObjectEstimateFormState, FormData>(
@@ -40,7 +42,7 @@ export function ObjectEstimateCreateForm({
               id="constructionObjectId"
               name="constructionObjectId"
               required
-              defaultValue=""
+              defaultValue={defaultObjectId}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               <option value="" disabled>Selectați obiectul</option>

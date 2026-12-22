@@ -6,10 +6,15 @@ import type { NormativeCalculationContext } from "./procurement-semantics";
 
 export interface ProfessionalEstimateData {
   name: string;
-  objectName: string;
+  /** Required unless `constructionObjectId` selects an existing object. */
+  objectName?: string;
   listName: string;
   valuationDate: string;
   currency: string;
+  /** Existing construction object that receives the new local estimate. */
+  constructionObjectId?: string;
+  /** Project that owns a newly created construction object. */
+  projectId?: string;
   objectCode?: string;
   objectAddress?: string;
   objectDescription?: string;
@@ -21,6 +26,21 @@ export type ValidatedProfessionalEstimateData = Omit<
   ProfessionalEstimateData,
   "currency"
 > & { currency: SupportedCurrency };
+
+export interface ConstructionObjectData {
+  projectId: string;
+  name: string;
+  code?: string;
+  address?: string;
+  description?: string;
+}
+
+export class ConstructionObjectAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConstructionObjectAccessError";
+  }
+}
 
 export class DuplicateWorkPositionError extends Error {
   constructor(positionNumber: number) {
@@ -61,6 +81,7 @@ export interface ProfessionalEstimateWorkspace {
   };
   constructionObject: {
     id: string;
+    projectId: string | null;
     name: string;
     code: string | null;
     address: string | null;
@@ -112,6 +133,10 @@ export interface ProfessionalEstimateWorkspaceRepository {
   createProfessionalEstimate(
     organizationId: OrganizationId,
     data: ValidatedProfessionalEstimateData,
+  ): Promise<string>;
+  createConstructionObject(
+    organizationId: OrganizationId,
+    data: ConstructionObjectData,
   ): Promise<string>;
   createWorkQuantityItem(
     organizationId: OrganizationId,
